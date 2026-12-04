@@ -1,0 +1,16 @@
+# Botty core
+discord.py>=2.4
+aiohttp[speedups]>=3.9
+python-dotenv
+jishaku
+Pillow
+# BottyRPG module (bottyrpg/)
+asyncpg>=0.29
+redis[hiredis]>=5
+orjson
+psutil
+lru-dict
+distro
+humanize
+dateparser
+sentry-sdk

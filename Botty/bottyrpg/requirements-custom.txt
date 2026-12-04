@@ -1,0 +1,16 @@
+sly
+uvloop
+orjson
+psutil
+lru_dict
+distro
+asyncpg
+humanize
+fantasy_names
+dateparser
+discord.py-custom
+aiowiki
+sentry_sdk
+redis[hiredis]
+aiohttp[speedups]
+tomli

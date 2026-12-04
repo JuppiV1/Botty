@@ -551,10 +551,26 @@ async def ai_command(ctx: commands.Context, state: str = None):
 
 @bot.hybrid_command(name="status", description="Check if your chat mode is currently active.")
 async def status_command(ctx: commands.Context):
-    listening = "🟢 no-mention listening is ON" if ctx.author.id in chat_mode_users else f"🔴 no-mention listening is OFF ({P}con to enable)"
-    ai_line = "🟢 AI replies ON" if ai_enabled else f"🔴 AI replies OFF (admin: `{P}ai on`)"
-    await ctx.send(f"Bot mode: **{MODES[get_mode()]['label']}**\n{ai_line}\n{listening}", ephemeral=True)
-
+    # Separate embed fields keep each setting readable and evenly spaced.
+    embed = discord.Embed(title="Botty Status", color=discord.Color.blurple())
+    embed.add_field(
+        name="Bot mode",
+        value=f"**{MODES[get_mode()]['label']}**",
+        inline=False
+    )
+    embed.add_field(
+        name="AI replies",
+        value=("✅ **ON**" if ai_enabled
+               else f"❌ **OFF** · Admin: `{P}ai on`"),
+        inline=False
+    )
+    embed.add_field(
+        name="No-mention listening",
+        value=("✅ **ON**" if ctx.author.id in chat_mode_users
+               else f"❌ **OFF** · Use `{P}con` to enable"),
+        inline=False
+    )
+    await ctx.send(embed=embed, ephemeral=True)
 
 @bot.hybrid_command(name="clean", aliases=["clear", "purge"], description="Mass delete messages in the channel.")
 @app_commands.describe(amount="Number of messages to delete (1–100)")

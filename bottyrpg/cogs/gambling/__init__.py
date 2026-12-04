@@ -948,7 +948,7 @@ This command is in an alpha-stage, which means bugs are likely to happen. Play a
         await ctx.send(file=discord.File(f"{ASSETS_DIR}/other/roulette.webp"))
 
     @has_char()
-    @commands.cooldown(1, 5, commands.BucketType.user)
+    @commands.cooldown(1, 1.5, commands.BucketType.user)
     @commands.command(aliases=["coin"], brief=_("Toss a coin"))
     @locale_doc
     async def flip(
@@ -965,14 +965,14 @@ This command is in an alpha-stage, which means bugs are likely to happen. Play a
             Bet money on a coinflip.
 
             If the coin lands on the side you bet on, you will receive the amount in cash. If it's the other side, you lose that amount.
-            (This command has a cooldown of 5 seconds.)"""
+            (This command has a cooldown of 1.5 seconds.)"""
         )
         if ctx.character_data["money"] < amount:
             return await ctx.send(_("You are too poor."))
         result = random.choice(
             [
-                ("heads", "<:heads:437981551196897281>"),
-                ("tails", "<:tails:437981602518138890>"),
+                ("heads", "<:heads:1578328618545717248>"),
+                ("tails", "<:tails:1578328673009012747>"),
             ]
         )
         if result[0] == side:
