@@ -55,9 +55,6 @@ class Miscellaneous(commands.Cog):
 
     async def make_wikis(self):
         self.bot.wikipedia = aiowiki.Wiki.wikipedia("en", session=self.bot.session)
-        self.bot.idlewiki = aiowiki.Wiki(
-            "https://wiki.idlerpg.xyz/api.php", session=self.bot.session
-        )
 
     async def get_imgur_url(self, url: str, image_type: str = "url"):
         """Compatibility wrapper: persist the image locally and return a BottyRPG image key."""
@@ -269,7 +266,7 @@ Even $1 can help us.
             """Shows our GitLab page and license.
             If you want to contribute, feel free to create an account and submit issues and merge requests."""
         )
-        await ctx.send("AGPLv3+\nhttps://git.travitia.xyz/Kenvyra/IdleRPG")
+        await ctx.send(f"AGPL-3.0-or-later\n{getattr(self.bot, 'source_code_url', 'https://github.com/JuppiV1/Botty')}")
 
     @commands.command(brief=_("Show the BottyRPG version."))
     @locale_doc
@@ -338,7 +335,7 @@ Even $1 can help us.
             colour=0xB8BBFF,
             url=self.bot.BASE_URL,
             description=_(
-                "BottyRPG, based on IdleRPG (AGPL-3.0)"
+                "BottyRPG game module (AGPL-3.0-or-later)"
             ),
         )
         embed.set_thumbnail(url=self.bot.user.display_avatar.url)
@@ -496,37 +493,6 @@ Average hours of work: **{hours}**"""
             title=page.title, entries=p.pages, length=1
         ).paginate(ctx)
 
-    @commands.command(aliases=["wiki"], brief=_("Search the Idle Wiki"))
-    @locale_doc
-    async def idlewiki(self, ctx, *, query: str = None):
-        _(
-            """`[query]` - The idlewiki query to search for
-
-            Searches Idle's wiki for an entry."""
-        )
-        if not query:
-            return await ctx.send(
-                _(
-                    "Check out the IdleRPG Wiki (BottyRPG is based on it)"
-                    " here:\n<https://wiki.idlerpg.xyz/index.php?title=Main_Page>"
-                )
-            )
-        try:
-            page = (await self.bot.idlewiki.opensearch(query))[0]
-            text = await page.summary()
-        except (aiowiki.PageNotFound, IndexError):
-            return await ctx.send(_("No entry found."))
-        else:
-            if not text:
-                return await ctx.send(_("No content to display."))
-        p = commands.Paginator()
-        for line in text.split("\n"):
-            for i in chunks(line, 1900):
-                p.add_line(i)
-        await self.bot.paginator.Paginator(
-            title=page.title, entries=p.pages, length=1
-        ).paginate(ctx)
-
     @commands.command(
         aliases=["pages"], brief=_("Info about the bot and related sites")
     )
@@ -535,27 +501,15 @@ Average hours of work: **{hours}**"""
         _("""About the bot and our websites.""")
         await ctx.send(
             _(
-                # xgettext: no-python-format
-                """\
-**BottyRPG** is Discord's most advanced medieval RPG bot.
-We aim to provide the perfect experience at RPG in Discord with minimum effort for the user.
-
-We are not collecting any data apart from your character information and our transaction logs.
-The bot is 100% free to use and open source.
-This bot is developed by people who love to code for a good cause and improving your gameplay experience.
+                """\\
+**BottyRPG**
+An open-source Discord RPG module maintained as part of Botty.
 
 **Links**
-<https://git.travitia.xyz/Kenvyra/IdleRPG> - Source Code
-<https://git.travitia.xyz> - GitLab (Public)
-<https://idlerpg.xyz> - IdleRPG website (the original game)
-<https://wiki.idlerpg.xyz> - IdleRPG wiki (game mechanics; BottyRPG is based on IdleRPG)
-<https://travitia.xyz> - IdleRPG's next major upgrade
-<https://idlerpg.xyz> - IdleRPG forums
-<https://public-api.travitia.xyz> - IdleRPG's public API
-<https://cloud.idlerpg.xyz> - VPS hosting by IdleRPG
-<https://github.com/Kenvyra> - Other IdleRPG related code
-<https://discord.com/terms> - Discord's ToS
-<https://www.ncpgambling.org/help-treatment/national-helpline-1-800-522-4700/> - Gambling Helpline"""
+<https://github.com/JuppiV1/Botty> - Source code
+<https://www.gnu.org/licenses/agpl-3.0.html> - License
+<https://discord.com/terms> - Discord Terms of Service
+<https://www.ncpgambling.org/help-treatment/national-helpline-1-800-522-4700/> - Gambling support"""
             )
         )
 

@@ -1,7 +1,9 @@
-# Secrets
+# Credentials and local configuration
 .env
 .env.*
 !.env.example
+bottyrpg/config.toml
+okapi/config.json
 *.token
 secrets/
 
@@ -16,26 +18,21 @@ env/
 .mypy_cache/
 .ruff_cache/
 
-# IDE
+# Editors and operating systems
 .idea/
 .vscode/
-
-# OS
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Logs
+# Runtime output
 *.log
 logs/
-
-# Temporary files
 *.tmp
 *.bak
 *.swp
-
-# Local databases and runtime data
 *.sqlite
 *.sqlite3
 *.db
 data/
+bottyrpg/uploads/

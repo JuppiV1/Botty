@@ -20,8 +20,10 @@ import datetime
 import io
 import logging
 import os
+import shutil
 import sys
 import traceback
+from pathlib import Path
 
 from decimal import Decimal
 
@@ -79,7 +81,22 @@ class BottyRPGMixin:
         self.cluster_name = cluster_name
         self.cluster_id = cluster_id
         self.cluster_count = cluster_count
-        self.config = ConfigLoader(str(config_path))
+
+        config_file = Path(config_path)
+        if not config_file.exists():
+            template = ROOT / "config_example.toml"
+            if not template.is_file():
+                raise FileNotFoundError(
+                    f"RPG config is missing at {config_file} and template {template} was not found."
+                )
+            config_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(template, config_file)
+            raise RuntimeError(
+                f"Created {config_file} from {template}. Edit its database credentials and "
+                "Discord IDs, then restart Botty."
+            )
+
+        self.config = ConfigLoader(str(config_file))
         if getattr(self, "shard_ids", None) is None:
             self.shard_ids = [0]  # single-process bot
 

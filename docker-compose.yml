@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: idlerpg
       POSTGRES_USER: jens
-      POSTGRES_PASSWORD: owo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -24,7 +24,7 @@ services:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
     volumes:
-      - ./okapi/config.json:/okapi/config.json:ro
+      - ./okapi/config.example.json:/okapi/config.json:ro
       - ./okapi/download.js:/okapi/utils/download.js:ro
     ports: ["127.0.0.1:3000:3000"]   # BottyRPG reads http://localhost:3000 (bottyrpg/config.toml -> okapi_url)
 volumes:

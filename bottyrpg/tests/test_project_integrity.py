@@ -15,7 +15,7 @@ class ProjectIntegrityTests(unittest.TestCase):
         self.assertEqual({g["name"] for g in gods}, APPROVED_GODS)
 
     def test_fallback_config_contains_only_approved_gods(self):
-        config = tomllib.loads((ROOT / "config.toml").read_text(encoding="utf-8"))
+        config = tomllib.loads((ROOT / "config_example.toml").read_text(encoding="utf-8"))
         self.assertEqual({g["name"] for g in config["gods"]}, APPROVED_GODS)
 
     def test_god_monsters_are_attached_to_approved_gods(self):

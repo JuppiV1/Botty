@@ -17,7 +17,7 @@
 Back up PostgreSQL first. Then run this migration against the BottyRPG database:
 
 ```bash
-psql -h 127.0.0.1 -U jens -d idlerpg -f bottyrpg/migrations/20261202_city_development.sql
+psql -h 127.0.0.1 -U jens -d YOUR_DATABASE_NAME -f bottyrpg/migrations/20261202_city_development.sql
 ```
 
 If running from the `Botty` directory, adjust the path if necessary. The migration is transactional and adds the `tier`, `building_slots`, `building_slots_custom`, and `city_buffs` structures. It sets the original ten configured cities to their existing tiers and makes the default slot count equal to tier.
@@ -72,7 +72,3 @@ Buff type must be one of the four building types:
 - `adventure`: reduces adventure duration and adds to adventure success bonus.
 
 Duration is 1-10,080 minutes and strength is greater than 0 and at most 500. If multiple active buffs of the same type exist for a city, only the strongest applies; they do not stack.
-
-## Security note
-
-The original uploaded archive included a live `.env` and an ImgBB API key in `config.toml`. This implementation archive intentionally omits `.env`, provides `.env.example`, and replaces the ImgBB key with a placeholder. Rotate the Discord bot token, webhook URL and ImgBB key from the original archive before deploying.

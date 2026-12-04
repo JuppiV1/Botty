@@ -99,7 +99,7 @@ GUILD_ID = parse_int(GUILD_ID)
 
 # The bot owner's Discord user ID (full access to owner-only commands)
 OWNER_ID = 706062156570820640
-SOURCE_CODE_URL = os.getenv('BOTTY_SOURCE_URL', 'https://github.com/Gelbpunkt/IdleRPG')
+SOURCE_CODE_URL = os.getenv('BOTTY_SOURCE_URL', 'https://github.com/JuppiV1/Botty')
 
 # Bot Setup with Intents
 intents = discord.Intents.default()

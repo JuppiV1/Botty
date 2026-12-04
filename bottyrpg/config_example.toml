@@ -62,9 +62,9 @@ id = 1234
 tier = "basic"
 
 [database]
-postgres_name = "database_name"
-postgres_user = "database_user"
-postgres_password = "database_password"
+postgres_name = "idlerpg"
+postgres_user = "jens"
+postgres_password = "CHANGE_ME_POSTGRES_PASSWORD"
 postgres_host = "localhost"
 postgres_port = 5432
 redis_host = "localhost"
@@ -178,8 +178,20 @@ support_team_role = 1234567890
     tier = 1
 
 [[gods]]
-name = "Hello World"
-user = 1234567890
-description = "I do stuff"
-boundary_low = 0.5
+name = "The Dick Lord"
+user = 561817247174230036
+description = "He who sucks dick will be the formidable dick lord's follower"
+boundary_low = 0.2
+boundary_high = 1.5
+[[gods]]
+name = "Botty"
+user = 1256604794659803261
+description = "Botty, an ascended mortal."
+boundary_low = 0.7
+boundary_high = 1.5
+[[gods]]
+name = "God of Jupiter"
+user = 706062156570820640
+description = "God of Jupiter, an ascended mortal."
+boundary_low = 0.7
 boundary_high = 1.5
