@@ -1,7 +1,41 @@
-
-# Local credentials and runtime data
+# Secrets
 .env
 .env.*
 !.env.example
+*.token
+secrets/
+
+# Python
 __pycache__/
 *.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+
+# Local databases and runtime data
+*.sqlite
+*.sqlite3
+*.db
+data/
