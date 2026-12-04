@@ -1,7 +1,0 @@
-
-# Local credentials and runtime data
-.env
-.env.*
-!.env.example
-__pycache__/
-*.py[cod]
