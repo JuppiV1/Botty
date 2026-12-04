@@ -1,0 +1,12 @@
+
+# Local credentials and runtime data
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.idea/
+.vscode/

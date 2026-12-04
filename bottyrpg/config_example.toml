@@ -1,0 +1,185 @@
+[bot]
+version = "4.11.1"
+token = "my cool bot token"
+initial_extensions = [
+    "bottyrpg.cogs.locale",
+    "bottyrpg.cogs.owner",
+    "bottyrpg.cogs.game_master",
+    "bottyrpg.cogs.gambling",
+    "bottyrpg.cogs.adventure",
+    "bottyrpg.cogs.hunting",
+    "bottyrpg.cogs.ranks",
+    "bottyrpg.cogs.trading",
+    "bottyrpg.cogs.miscellaneous",
+    "bottyrpg.cogs.server",
+    "bottyrpg.cogs.profile",
+    "bottyrpg.cogs.battles",
+    "bottyrpg.cogs.help",
+    "bottyrpg.cogs.vote",
+    "bottyrpg.cogs.crates",
+    "bottyrpg.cogs.patreon",
+    "bottyrpg.cogs.store",
+    "bottyrpg.cogs.marriage",
+    "bottyrpg.cogs.guild",
+    "bottyrpg.cogs.tournament",
+    "bottyrpg.cogs.classes",
+    "bottyrpg.cogs.images",
+    "bottyrpg.cogs.global_events",
+    "bottyrpg.cogs.raid",
+    "bottyrpg.cogs.gods",
+    "bottyrpg.cogs.transaction",
+    "bottyrpg.cogs.races",
+    "bottyrpg.cogs.hungergames",
+    "bottyrpg.cogs.maths",
+    "bottyrpg.cogs.shard_communication",
+    "bottyrpg.cogs.alliance",
+    "bottyrpg.cogs.scheduler",
+    "bottyrpg.cogs.error_handler",
+]
+global_prefix = "$"
+is_beta = true
+is_custom = false
+global_cooldown = 3
+donator_cooldown = 2
+
+[external]
+patreon_token = "my secret patreon token"
+okapi_token = "my secret okapi token"
+# BottyRPG local image storage. No public domain is configured yet.
+media_base_url = ""  # PLACEHOLDER: configure a public BottyRPG image hostname later
+media_fallback = ""  # external image hosts intentionally disabled
+media_host = "0.0.0.0"
+media_port = 8099
+media_internal_url = "http://host.docker.internal:8099"
+traviapi = "just a secret"
+base_url = ""  # PLACEHOLDER: set your BottyRPG website URL when available
+okapi_url = "http://localhost:3000"  # local Okapi service from docker-compose.yml
+proxy_url = "http://my.proxy"
+proxy_auth = "proxy-auth-key"
+
+[[external.donator_roles]]
+id = 1234
+tier = "basic"
+
+[database]
+postgres_name = "database_name"
+postgres_user = "database_user"
+postgres_password = "database_password"
+postgres_host = "localhost"
+postgres_port = 5432
+redis_host = "localhost"
+redis_port = 6379
+redis_database = 0
+redis_shard_announce_channel = "guild_channel"
+
+[statistics]
+topggtoken = "topggtoken"
+dbltoken = "dbltoken"
+bfdtoken = "bfdtoken"
+join_channel = 1234567890
+sentry_url = "https://whatever.sentry.url"
+
+[launcher]
+additional_shards = 4
+shards_per_cluster = 4
+
+[game]
+game_masters = [1234567890]
+banned_guilds = [1234567890]
+support_server_id = 1234567890
+raid_channel = 1234567890
+gm_log_channel = 1234567890
+helpme_channel = 1234567890
+official_tournament_channel_id = 1234567890
+bot_event_channel = 1234567890
+primary_colour = 16759808
+member_role = 1234567890
+support_team_role = 1234567890
+
+[cities]
+    [cities.vopnafjor]
+    name = "Vopnafjor"
+    thief = true
+    raid = true
+    trade = true
+    adventure = true
+    tier = 4
+
+    [cities.medriguen]
+    name = "Medriguen"
+    thief = false
+    raid = true
+    trade = true
+    adventure = true
+    tier = 3
+
+    [cities.sulitere]
+    name = "Sulitere"
+    thief = true
+    raid = true
+    trade = true
+    adventure = false
+    tier = 3
+
+    [cities.mopra]
+    name = "Mopra"
+    thief = false
+    raid = true
+    trade = true
+    adventure = false
+    tier = 2
+
+    [cities.setrond]
+    name = "Setrond"
+    thief = true
+    raid = false
+    trade = true
+    adventure = false
+    tier = 2
+
+    [cities.armeles]
+    name = "Armeles"
+    thief = false
+    raid = false
+    trade = true
+    adventure = true
+    tier = 2
+
+    [cities.weyeowen]
+    name = "Weyeowen"
+    thief = true
+    raid = false
+    trade = false
+    adventure = false
+    tier = 1
+
+    [cities.oltash]
+    name = "Oltash"
+    thief = false
+    raid = false
+    trade = true
+    adventure = false
+    tier = 1
+
+    [cities.kryvansk]
+    name = "Kryvansk"
+    thief = false
+    raid = true
+    trade = false
+    adventure = false
+    tier = 1
+
+    [cities.drutsk]
+    name = "Drutsk"
+    thief = false
+    raid = false
+    trade = false
+    adventure = true
+    tier = 1
+
+[[gods]]
+name = "Hello World"
+user = 1234567890
+description = "I do stuff"
+boundary_low = 0.5
+boundary_high = 1.5
