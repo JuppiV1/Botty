@@ -16,11 +16,12 @@ Earlier repository commits contained code derived from IdleRPG under the AGPL-3.
 
 ## Legacy data
 
-The legacy PostgreSQL backup is retained separately by the project owner. The database schema audit and mapping are documented in `docs/legacy-data-mapping.md`; destination structures are created by the numbered SQL migrations. A first-pass archive importer now exists at `scripts/import_legacy.py`. It defaults to a read-only dry run; `--apply` archives raw source rows in the new database but does not activate them in gameplay tables. It has disposable-PostgreSQL integration coverage for dry-run, repeated apply, and changed snapshots. Do not run it against production or real player data until the importer, access controls, and full source reconciliation receive a separate review.
+The legacy PostgreSQL backup is retained separately by the project owner. The database schema audit and mapping are documented in `docs/legacy-data-mapping.md`; destination structures are created by the numbered SQL migrations. A first-pass archive importer now exists at `scripts/import_legacy.py`. It defaults to a read-only dry run; `--apply` archives raw source rows in the new database but does not activate them in gameplay tables. It has disposable-PostgreSQL integration coverage for dry-run, repeated apply, changed snapshots, and payload fidelity. A separate read-only preflight at `scripts/plan_legacy_materialization.py` compares archived counts against the batch manifest and checks the audited foreign-key relationships plus non-FK historical references. Both tools are covered by PostgreSQL 16 CI. The preflight does not write normalized gameplay records. Do not run archive `--apply` against production or real player data until the importer, access controls, and full source reconciliation receive a separate review.
 
 ## Safety rules
 
-- Do not merge this branch until CI passes consistently, the archive importer receives a security and completeness review, and a complete source-to-destination reconciliation plan is reviewed.
+- Do not merge this branch until CI passes consistently, the archive importer and read-only preflight receive a security and completeness review, and a real restored-backup report is reconciled.
+- The next data milestone is a separately tested normalized materializer. Do not enable it until the archived batch passes preflight and every target-table count and important relationship has a reconciliation check.
 - Do not connect the new bot to the legacy production database.
 - The root-level legacy Discord bot and Okapi runtime have been removed from this branch; only the new python -m bottyrpg entrypoint is supported.
 - Do not overwrite or delete the original backup.
