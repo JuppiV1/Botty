@@ -96,6 +96,74 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                 self.assertEqual(
                     await connection.fetchval("SELECT COUNT(*) FROM guild_memberships"), 1
                 )
+
+                # Preserve nullable legacy ownership and listings with a missing item.
+                await connection.execute(
+                    """INSERT INTO rpg_items
+                       (legacy_item_id, owner_id, name, value, item_type, damage, armor, hand)
+                       VALUES(27, NULL, 'Unowned legacy item', 1, 'Material', 0, 0, 'none')"""
+                )
+                await connection.execute(
+                    """INSERT INTO player_inventory
+                       (owner_id, item_key, legacy_inventory_id, legacy_item_id, equipped)
+                       VALUES(NULL, 'legacy-item:27', 999, 27, FALSE)"""
+                )
+                await connection.execute(
+                    """INSERT INTO item_market_listings
+                       (legacy_listing_id, legacy_item_id, seller_id, price)
+                       VALUES(2, NULL, NULL, 1)"""
+                )
+                self.assertEqual(
+                    await connection.fetchval(
+                        "SELECT COUNT(*) FROM item_market_listings WHERE legacy_item_id IS NULL"
+                    ),
+                    1,
+                )
+                self.assertEqual(
+                    await connection.fetchval(
+                        "SELECT owner_id FROM player_inventory WHERE legacy_inventory_id = 999"
+                    ),
+                    None,
+                )
+
+                # The source schema allows only one active hunt listing per item and
+                # one offer per item/buyer. Keep those rules in the destination.
+                await connection.execute(
+                    """INSERT INTO hunting_items
+                       (legacy_item_id, owner_id, name, rarity, item_type, value, source_monster)
+                       VALUES(3, $1, 'Test material', 'common', 'material', 1, 'Test monster')""",
+                    706062156570820640,
+                )
+                await connection.execute(
+                    """INSERT INTO hunting_market_listings
+                       (legacy_listing_id, legacy_item_id, seller_id, price)
+                       VALUES(1, 3, $1, 100)""",
+                    706062156570820640,
+                )
+                with self.assertRaises(asyncpg.UniqueViolationError):
+                    async with connection.transaction():
+                        await connection.execute(
+                            """INSERT INTO hunting_market_listings
+                               (legacy_listing_id, legacy_item_id, seller_id, price)
+                               VALUES(2, 3, $1, 200)""",
+                            706062156570820640,
+                        )
+                await connection.execute(
+                    """INSERT INTO hunting_market_offers
+                       (legacy_offer_id, legacy_item_id, seller_id, buyer_id, price)
+                       VALUES(1, 3, $1, $2, 50)""",
+                    706062156570820640,
+                    800000000000000001,
+                )
+                with self.assertRaises(asyncpg.UniqueViolationError):
+                    async with connection.transaction():
+                        await connection.execute(
+                            """INSERT INTO hunting_market_offers
+                               (legacy_offer_id, legacy_item_id, seller_id, buyer_id, price)
+                               VALUES(2, 3, $1, $2, 60)""",
+                            706062156570820640,
+                            800000000000000001,
+                        )
             finally:
                 await connection.close()
 

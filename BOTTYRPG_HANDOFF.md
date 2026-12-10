@@ -20,7 +20,7 @@ The legacy PostgreSQL backup is retained separately by the project owner. The da
 
 ## Safety rules
 
-- Do not merge this branch until CI passes and SQL migrations have been executed against a disposable PostgreSQL instance.
+- Do not merge this branch until the dry-run importer and complete source-to-destination reconciliation are reviewed, even though CI and PostgreSQL migration validation now pass.
 - Do not connect the new bot to the legacy production database.
 - Do not overwrite or delete the original backup.
 - Preserve source rows and report unresolved references during future imports.
