@@ -27,7 +27,7 @@ class CleanRoomTests(unittest.TestCase):
         actual = {
             path.relative_to(PACKAGE).as_posix()
             for path in PACKAGE.rglob("*")
-            if path.is_file()
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
         }
         self.assertEqual(actual, EXPECTED_FILES)
 
