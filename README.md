@@ -89,6 +89,16 @@ python scripts/materialize_legacy.py --batch-id 1 --apply
 
 **Do not run this apply command on the real backup or production.** The current integration test uses synthetic disposable PostgreSQL data only. Review the real batch's dry-run report and the complete mapping before any real-data normalization or cutover.
 
+## Validate the actual legacy backup safely
+
+On Windows, place `botty-before-rebuild.dump` in the repository root (or pass its path) and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\\scripts\\validate_legacy_backup.ps1 -DumpPath .\\botty-before-rebuild.dump
+```
+
+This starts a temporary PostgreSQL 16 container bound only to localhost, restores the dump there, creates a separate temporary BottyRPG database, archives the rows into that temporary database, and runs the reference preflight plus materializer dry-run. It never connects to the existing Botty database, never runs normalized materializer `--apply`, and removes the temporary container on exit. The original dump is read-only and remains unchanged. The script uses local `python` and Docker, so run it from an activated project virtual environment.
+
 ## Tests
 
 ```powershell
