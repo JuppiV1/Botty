@@ -201,7 +201,7 @@ async def run(apply: bool) -> dict[str, Any]:
                         """INSERT INTO legacy_import_rows
                            (batch_id, source_table, source_key, payload)
                            VALUES($1, $2, $3, $4::jsonb)
-                           ON CONFLICT (source_table, source_key) DO NOTHING""",
+                           ON CONFLICT (batch_id, source_table, source_key) DO NOTHING""",
                         batch_id,
                         table,
                         source_key,
