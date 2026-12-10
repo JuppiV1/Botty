@@ -1,6 +1,6 @@
 # BottyRPG
 
-BottyRPG is a clean-room, independently implemented Discord RPG project. The current branch contains the application foundation, destination database schema, and a first-pass legacy-data archive tool. The actual RPG gameplay systems are still being built.
+BottyRPG is a clean-room, independently implemented Discord RPG project. The current branch contains the application foundation, destination database schema, a lossless legacy-data archive tool, a read-only normalization preflight, and an atomic normalized materializer. The actual RPG gameplay systems are still being built. The actual RPG gameplay systems are still being built.
 
 ## Clean-room and provenance
 
@@ -16,7 +16,9 @@ BottyRPG is a clean-room, independently implemented Discord RPG project. The cur
 - The new application uses a separate PostgreSQL database named bottyrpg.
 - Never connect the new bot to the legacy production database.
 - The original backup must remain unchanged and outside Git.
-- The legacy archive tool defaults to a read-only dry run. Its explicit --apply mode writes a lossless raw archive into the new database only; it does not populate gameplay tables or perform cutover.
+- The legacy archive tool defaults to a read-only dry run. Its explicit --apply mode writes a lossless raw archive into the new database.
+- The normalized materializer reads only an archived batch, defaults to dry-run, refuses non-empty normalized tables, and applies all mapped rows in one transaction with count reconciliation.
+- The materializer has only been tested against synthetic disposable PostgreSQL fixtures. Do not use its --apply mode on real player data or production yet.
 - Do not run both bot versions as writers against the same player records.
 
 See the legacy data audit (docs/legacy-data-mapping.md), migration safety plan (docs/legacy-data-migration.md), and handoff (BOTTYRPG_HANDOFF.md) before any data operation.
@@ -71,7 +73,21 @@ Do not use --apply against production or an unverified source. This step preserv
 python scripts/plan_legacy_materialization.py --batch-id 1
 ```
 
-Replace 1 with the batch ID printed by the archive importer. This checks expected destination row counts and important source relationships without writing. Any blocking references must be resolved before a normalized importer is built or run. A normalized importer and full reconciliation remain separate future gates.
+Replace 1 with the batch ID printed by the archive importer. This checks expected archived row counts and important source relationships without writing.
+
+A separate normalized materializer is now available. Its default mode is also read-only:
+
+```powershell
+python scripts/materialize_legacy.py --batch-id 1
+```
+
+It reads only the archived batch in the new BottyRPG database, verifies that every normalized target table is empty, and reports the candidate mapping. The explicit `--apply` mode writes all mapped domains atomically, reconciles inserted and physical row counts, and records a unique completed-run ledger:
+
+```powershell
+python scripts/materialize_legacy.py --batch-id 1 --apply
+```
+
+**Do not run this apply command on the real backup or production.** The current integration test uses synthetic disposable PostgreSQL data only. Review the real batch's dry-run report and the complete mapping before any real-data normalization or cutover.
 
 ## Tests
 
