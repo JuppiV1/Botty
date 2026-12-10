@@ -42,6 +42,12 @@ class CleanRoomTests(unittest.TestCase):
         for relative in LEGACY_RUNTIME_PATHS:
             self.assertFalse((ROOT / relative).exists(), f"legacy runtime path remains: {relative}")
 
+    def test_gitignore_is_utf8_and_excludes_database_backups(self):
+        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("*.dump", gitignore)
+        self.assertIn("*.backup", gitignore)
+        self.assertIn(".env", gitignore)
+
     def test_application_has_no_legacy_source_markers(self):
         forbidden = ("idlerpg", "gelbpunkt", "diniboy")
         for path in PACKAGE.rglob("*.py"):
