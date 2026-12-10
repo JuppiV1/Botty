@@ -170,6 +170,8 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                     third = await run(apply=True)
                     self.assertNotEqual(first["source_fingerprint"], third["source_fingerprint"])
                     self.assertNotEqual(first["batch_id"], third["batch_id"])
+                    with self.assertRaisesRegex(ValueError, "existing normalized data"):
+                        await run_materializer(third["batch_id"], apply=True)
                     self.assertEqual(
                         await destination.fetchval(
                             """SELECT COUNT(*) FROM legacy_import_rows
