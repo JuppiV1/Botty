@@ -273,6 +273,7 @@ def build_report(
         "equipment_items": len(items),
         "inventory_links": len(inventory),
         "equipment_market_listings": len(market),
+        "market_history": len(tables.get("market_history", [])),
         "guilds": len(guilds),
         "guild_memberships": sum(
             1
