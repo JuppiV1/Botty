@@ -24,6 +24,14 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(ConfigurationError):
             Settings.from_env(env)
 
+    def test_migrations_do_not_require_a_discord_token(self):
+        settings = Settings.from_env(
+            {"POSTGRES_PASSWORD": "migration-password"},
+            require_discord_token=False,
+        )
+        self.assertEqual(settings.discord_bot_token, "")
+        self.assertEqual(settings.postgres_db, "bottyrpg")
+
     def test_missing_database_password_is_rejected(self):
         env = {"DISCORD_BOT_TOKEN": "token"}
         with self.assertRaises(ConfigurationError):
