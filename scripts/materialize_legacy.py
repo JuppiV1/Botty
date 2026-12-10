@@ -294,7 +294,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                 damage, armor, signature, price, occurred_at, legacy_offer_id, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)""",
             row["id"], row["item"], row["name"], row["value"], row["type"],
-            row["damage"], row["armor"], row.get("signature"), row["price"],
+            _decimal(row["damage"]), _decimal(row["armor"]), row.get("signature"), row["price"],
             _datetime(row.get("timestamp")), row["offer"], _json(row),
         )
         counts["market_history"] += 1
