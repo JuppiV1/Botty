@@ -1,9 +1,40 @@
 import unittest
 
-from scripts.import_legacy import canonical_json, row_source_key, same_database
+from scripts.import_legacy import TABLE_KEYS, canonical_json, row_source_key, same_database
 
 
 class LegacyArchiveToolTests(unittest.TestCase):
+    def test_source_key_map_matches_audited_primary_keys(self):
+        self.assertEqual(
+            TABLE_KEYS,
+            {
+                "allitems": ("id",),
+                "bans": ("user",),
+                "chess_matches": ("id",),
+                "chess_players": ("user",),
+                "city": ("name",),
+                "city_buffs": ("id",),
+                "coupon": ("code",),
+                "defenses": ("id",),
+                "guild": ("id",),
+                "helpme": ("id",),
+                "hunt_items": ("id",),
+                "hunt_market": ("id",),
+                "hunt_offers": ("id",),
+                "hunt_profile": ("user",),
+                "inventory": ("id",),
+                "loot": ("id",),
+                "market": ("id",),
+                "market_history": ("id",),
+                "pets": ("user",),
+                "profile": ("user",),
+                "reminders": ("id",),
+                "server": ("id",),
+                "transactions": ("id",),
+                "user_settings": ("user",),
+            },
+        )
+
     def test_primary_key_rows_get_stable_keys(self):
         row = {"id": 26, "name": "Dread Howlet"}
         self.assertEqual(row_source_key("allitems", row, 0), "[26]")
