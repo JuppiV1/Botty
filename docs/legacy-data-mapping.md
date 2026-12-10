@@ -48,7 +48,7 @@ The hunting-market row is separate: hunt_market.item_id=3, seller 70606215657082
 | chess_players | chess_player_ratings | Preserve rating |
 | chess_matches | chess_matches | Preserve PGN, participants, result and winner |
 | children | player_children | Preserve parent IDs and child attributes |
-| coupon | player_coupons | Preserve serial ID and unique code (the source primary key), issuer, recipient and timestamp |
+| coupon | player_coupons | Preserve serial ID as a non-unique attribute; code is the source primary key, issuer, recipient and timestamp |
 | reminders | player_reminders | Preserve content, UUID, schedule, channel and type |
 | server | discord_server_settings | Preserve server ID and prefix |
 | user_settings | player_settings | Preserve locale and adventure reminder |

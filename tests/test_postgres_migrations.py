@@ -44,6 +44,7 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                     "0002_legacy_domain_schema.sql",
                     "0003_archive_import_keys.sql",
                     "0004_version_legacy_archive_rows.sql",
+                    "0005_legacy_coupon_key.sql",
                 ],
             )
             self.assertEqual(second, [])
@@ -103,6 +104,26 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                 self.assertEqual(event["info"], "raw legacy event")
                 self.assertEqual(
                     await connection.fetchval("SELECT COUNT(*) FROM guild_memberships"), 1
+                )
+
+                # Legacy coupon.code is the primary key; coupon.id is not unique.
+                await connection.execute(
+                    """INSERT INTO player_coupons
+                       (legacy_coupon_id, from_user_id, to_user_id, code)
+                       VALUES(7, $1, NULL, 'COUPON-A')""",
+                    706062156570820640,
+                )
+                await connection.execute(
+                    """INSERT INTO player_coupons
+                       (legacy_coupon_id, from_user_id, to_user_id, code)
+                       VALUES(7, $1, NULL, 'COUPON-B')""",
+                    706062156570820640,
+                )
+                self.assertEqual(
+                    await connection.fetchval(
+                        "SELECT COUNT(*) FROM player_coupons WHERE legacy_coupon_id = 7"
+                    ),
+                    2,
                 )
 
                 # Preserve nullable legacy ownership and listings with a missing item.

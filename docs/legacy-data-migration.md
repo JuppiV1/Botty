@@ -38,6 +38,7 @@ The expanded migration creates structures for:
 - Preserve array order for legacy class and background arrays.
 - Treat `profile_god_cleanup_backup_20261203` as historical audit data, never as the active source of god/favor/luck progression.
 - Some source relationships are not declared as foreign keys. The importer must report unresolved references and archive their original rows rather than dropping them.
+- The coupon table's primary key is code; its serial id is not declared unique. Preserve the id as an attribute and use code as the stable source key.
 
 ## Import sequence
 
