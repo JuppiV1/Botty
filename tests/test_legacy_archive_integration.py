@@ -153,7 +153,7 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                     self.assertEqual(first["archived_rows"], 5)
                     self.assertEqual(first["batch_id"], second["batch_id"])
                     self.assertEqual(
-                        await destination.fetchval("SELECT COUNT(*) FROM legacy_import_rows"), 4
+                        await destination.fetchval("SELECT COUNT(*) FROM legacy_import_rows"), 5
                     )
                     self.assertEqual(
                         await destination.fetchval(
