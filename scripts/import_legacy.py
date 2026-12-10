@@ -123,6 +123,11 @@ async def read_legacy_snapshot(source: asyncpg.Connection) -> tuple[dict[str, li
             records = await source.fetch(f'SELECT * FROM public."{table}"')
             payloads = [jsonable(dict(record)) for record in records]
             payloads.sort(key=canonical_json)
+            # Include empty tables and row counts in the snapshot fingerprint too.
+            fingerprint.update(table.encode("utf-8"))
+            fingerprint.update(b"\\0")
+            fingerprint.update(str(len(payloads)).encode("ascii"))
+            fingerprint.update(b"\\n")
             occurrences: defaultdict[str, int] = defaultdict(int)
             keyed_rows: list[tuple[str, dict[str, Any]]] = []
             for payload in payloads:

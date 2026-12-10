@@ -16,11 +16,11 @@ Earlier repository commits contained code derived from IdleRPG under the AGPL-3.
 
 ## Legacy data
 
-The legacy PostgreSQL backup is retained separately by the project owner. The database schema audit and mapping are documented in `docs/legacy-data-mapping.md`; destination structures are created by the numbered SQL migrations. No importer is enabled yet. Keep all import work read-only or dry-run until PostgreSQL migration validation, row reconciliation, and explicit cutover planning are complete.
+The legacy PostgreSQL backup is retained separately by the project owner. The database schema audit and mapping are documented in `docs/legacy-data-mapping.md`; destination structures are created by the numbered SQL migrations. A first-pass archive importer now exists at `scripts/import_legacy.py`. It defaults to a read-only dry run; `--apply` archives raw source rows in the new database but does not activate them in gameplay tables. It has disposable-PostgreSQL integration coverage for dry-run, repeated apply, and changed snapshots. Do not run it against production or real player data until the importer, access controls, and full source reconciliation receive a separate review.
 
 ## Safety rules
 
-- Do not merge this branch until the dry-run importer and complete source-to-destination reconciliation are reviewed, even though CI and PostgreSQL migration validation now pass.
+- Do not merge this branch until CI passes consistently, the archive importer receives a security and completeness review, and a complete source-to-destination reconciliation plan is reviewed.
 - Do not connect the new bot to the legacy production database.
 - Do not overwrite or delete the original backup.
 - Preserve source rows and report unresolved references during future imports.

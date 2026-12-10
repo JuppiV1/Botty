@@ -78,7 +78,7 @@ Every imported source row must also be written to legacy_import_rows with its or
 7. Make imports idempotent using source table + source key and an import-batch record.
 8. Stop the old bot before any final cutover. Never let both applications write to the same economy.
 
-The migration file creates destination tables only. It is not an importer and does not touch the old database.
+The numbered migrations create destination tables only. They do not connect to or alter the old database.
 
 ## Lossless archive tool
 
