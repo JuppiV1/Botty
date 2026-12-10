@@ -126,7 +126,7 @@ async def _load_batch(connection: asyncpg.Connection, batch_id: int):
                 "blocking_reference_issues": preflight["blocking_reference_issues"],
                 "archive_count_mismatches": preflight["archive_count_mismatches"],
                 "unlisted_items_without_inventory":
-                    preflight["expected_special_cases"]["listed_items_without_inventory"],
+                    preflight["expected_special_cases"]["unlisted_items_without_inventory"],
             })
         )
     tables = _group(archived)
@@ -577,6 +577,53 @@ async def run(batch_id: int, apply: bool) -> dict[str, Any]:
                 table: int(await connection.fetchval(f'SELECT COUNT(*) FROM public."{table}"'))
                 for table in NORMALIZED_TABLES
             }
+            physical_tables = {
+                "players": "players",
+                "player_legacy_progression": "player_legacy_progression",
+                "guilds": "rpg_guilds",
+                "guild_memberships": "guild_memberships",
+                "equipment_items": "rpg_items",
+                "inventory_links": "player_inventory",
+                "equipment_market_listings": "item_market_listings",
+                "market_history": "item_market_history",
+                "hunting_profiles": "hunting_profiles",
+                "hunting_items": "hunting_items",
+                "hunting_market_listings": "hunting_market_listings",
+                "hunting_market_offers": "hunting_market_offers",
+                "pets": "player_pets",
+                "cities": "guild_cities",
+                "city_buffs": "city_buffs",
+                "city_defenses": "city_defenses",
+                "economy_events": "legacy_economy_events",
+                "loot": "player_loot",
+                "bans": "player_bans",
+                "chess_ratings": "chess_player_ratings",
+                "chess_matches": "chess_matches",
+                "children": "player_children",
+                "coupons": "player_coupons",
+                "reminders": "player_reminders",
+                "server_settings": "discord_server_settings",
+                "player_settings": "player_settings",
+                "help_requests": "help_requests",
+            }
+            physical_mismatches = {
+                table: {
+                    "inserted": counts.get(domain_count, 0),
+                    "stored": final_counts[table],
+                }
+                for domain_count, table in physical_tables.items()
+                if counts.get(domain_count, 0) != final_counts[table]
+            }
+            if final_counts["economy_transactions"] != 0:
+                physical_mismatches["economy_transactions"] = {
+                    "inserted": 0,
+                    "stored": final_counts["economy_transactions"],
+                }
+            if physical_mismatches:
+                raise ValueError(
+                    "Physical destination count reconciliation failed: "
+                    + _json(physical_mismatches)
+                )
             report = {
                 "batch_id": batch_id,
                 "source_fingerprint": batch["source_fingerprint"],
