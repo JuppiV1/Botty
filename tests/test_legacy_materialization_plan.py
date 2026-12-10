@@ -59,6 +59,25 @@ class LegacyMaterializationPlanTests(unittest.TestCase):
             1,
         )
 
+    def test_non_foreign_key_reference_anomalies_are_reported_not_dropped(self):
+        rows = [
+            {"source_table": "profile", "payload": {"user": 100, "guild": 0}},
+            {
+                "source_table": "children",
+                "payload": {"mother": 999, "father": 100, "name": "Child"},
+            },
+            {
+                "source_table": "coupon",
+                "payload": {"from": 999, "to": 888, "code": "TEST"},
+            },
+        ]
+        report = build_report(9, "f" * 64, rows)
+        self.assertTrue(report["ready_for_normalization"])
+        anomalies = report["expected_special_cases"]["non_fk_reference_anomalies"]
+        self.assertEqual(anomalies["children_with_unknown_mother"], 1)
+        self.assertEqual(anomalies["coupons_with_unknown_issuer"], 1)
+        self.assertEqual(anomalies["coupons_with_unknown_recipient"], 1)
+
     def test_guild_and_city_relationships_are_checked(self):
         rows = [
             {"source_table": "profile", "payload": {"user": 100, "guild": 8}},

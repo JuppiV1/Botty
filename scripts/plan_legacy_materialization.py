@@ -229,6 +229,43 @@ def build_report(
         for row in tables.get("transactions", [])
         if row.get("from") not in profile_ids or row.get("to") not in profile_ids
     )
+    non_fk_reference_anomalies = {
+        "children_with_unknown_mother": sum(
+            1
+            for row in tables.get("children", [])
+            if row.get("mother") is not None and row["mother"] not in profile_ids
+        ),
+        "children_with_unknown_father": sum(
+            1
+            for row in tables.get("children", [])
+            if row.get("father") is not None and row["father"] not in profile_ids
+        ),
+        "coupons_with_unknown_issuer": sum(
+            1
+            for row in tables.get("coupon", [])
+            if row.get("from") is not None and row["from"] not in profile_ids
+        ),
+        "coupons_with_unknown_recipient": sum(
+            1
+            for row in tables.get("coupon", [])
+            if row.get("to") is not None and row["to"] not in profile_ids
+        ),
+        "reminders_with_unknown_user": sum(
+            1
+            for row in tables.get("reminders", [])
+            if row.get("user") is not None and row["user"] not in profile_ids
+        ),
+        "bans_without_profile": sum(
+            1
+            for row in tables.get("bans", [])
+            if row.get("user") is not None and row["user"] not in profile_ids
+        ),
+        "help_requests_without_profile": sum(
+            1
+            for row in tables.get("helpme", [])
+            if row.get("id") is not None and row["id"] not in profile_ids
+        ),
+    }
 
     normalized_counts = {
         "players": len(profiles),
@@ -278,6 +315,7 @@ def build_report(
             "unlisted_items_without_inventory": len(unlisted_without_inventory),
             "market_listings_with_unowned_item": unowned_market_listings,
             "transactions_with_external_participants": external_transaction_participants,
+            "non_fk_reference_anomalies": non_fk_reference_anomalies,
         },
         "ready_for_normalization": (
             not issues and not unlisted_without_inventory and not archive_count_mismatches
