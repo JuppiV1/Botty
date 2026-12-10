@@ -314,6 +314,7 @@ def build_report(
         "expected_special_cases": {
             "listed_items_without_inventory": len(listed_without_inventory),
             "unlisted_items_without_inventory": len(unlisted_without_inventory),
+            "unlisted_items_without_inventory": len(unlisted_without_inventory),
             "market_listings_with_unowned_item": unowned_market_listings,
             "transactions_with_external_participants": external_transaction_participants,
             "non_fk_reference_anomalies": non_fk_reference_anomalies,
