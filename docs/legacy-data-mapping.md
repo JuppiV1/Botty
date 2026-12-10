@@ -92,8 +92,8 @@ After the destination migrations are applied, an explicit `--apply` writes every
 source row to `legacy_import_rows` and records an import batch. The archive is
 idempotent by source table and stable source key. This is a preservation layer,
 not yet a gameplay import: it deliberately does not populate normalized player,
-inventory, guild, or market tables. Review the dry-run report and the archive
-counts before implementing and running the separate normalized materializer.
+inventory, guild, or market tables. The separate normalized materializer is
+documented below.
 
 
 ## Read-only normalization preflight
@@ -102,6 +102,24 @@ After archiving a snapshot, run `scripts/plan_legacy_materialization.py --batch-
 The tool reads only the archived payloads in the new database and reports candidate
 normalized row counts, broken source references, and expected exceptions such as an
 active equipment-market item without an inventory link. It performs no writes and
-must report ready before a normalized materializer is designed. Transaction
-participants outside the current profile set are reported as a non-blocking legacy
-condition because the destination stores them as raw IDs.
+must report ready before normalization. Transaction participants outside the current
+profile set are reported as a non-blocking legacy condition because the destination
+stores them as raw IDs.
+
+## Atomic normalized materializer
+
+After preflight reports ready, `scripts/materialize_legacy.py --batch-id ID` performs
+another read-only dry run. It reads only the archived batch in BottyRPG, checks that
+all normalized target tables are empty, and validates the required migration set.
+An explicit `--apply` then inserts the mapped domains in dependency order inside one
+PostgreSQL transaction. It preserves the raw archive, uses the stable archive key for
+source rows without primary keys, verifies both candidate-domain counts and physical
+destination table counts, and records the completed batch in
+`legacy_materialization_runs`. The unique batch constraint prevents duplicate
+materialization; the empty-target guard prevents merging snapshots into an existing
+game economy.
+
+This path is tested against synthetic disposable PostgreSQL databases in CI. It has
+not yet been run against the owner's real archive. Do not use `--apply` with real
+player data or production until the actual batch's dry-run report and mappings have
+been separately reviewed.
