@@ -133,6 +133,32 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                         ),
                         2,
                     )
+                    self.assertEqual(
+                        await destination.fetchval(
+                            """SELECT payload->>'item' FROM legacy_import_rows
+                               WHERE source_table = 'market'"""
+                        ),
+                        "26",
+                    )
+                    self.assertEqual(
+                        await destination.fetchval(
+                            """SELECT payload->>'god' FROM legacy_import_rows
+                               WHERE source_table = 'profile_god_cleanup_backup_20261203'"""
+                        ),
+                        "Old God",
+                    )
+                    source_check = await asyncpg.connect(source_url)
+                    try:
+                        self.assertEqual(
+                            await source_check.fetchval("SELECT money FROM profile"),
+                            600,
+                        )
+                        self.assertEqual(
+                            await source_check.fetchval("SELECT COUNT(*) FROM allitems"),
+                            1,
+                        )
+                    finally:
+                        await source_check.close()
             finally:
                 if source is not None:
                     await source.close()
