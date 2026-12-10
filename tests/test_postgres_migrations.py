@@ -37,7 +37,15 @@ class PostgreSQLMigrationTests(unittest.TestCase):
             )
             first = await apply_migrations(settings)
             second = await apply_migrations(settings)
-            self.assertEqual(first, ["0001_initial.sql", "0002_legacy_domain_schema.sql"])
+            self.assertEqual(
+                first,
+                [
+                    "0001_initial.sql",
+                    "0002_legacy_domain_schema.sql",
+                    "0003_archive_import_keys.sql",
+                    "0004_version_legacy_archive_rows.sql",
+                ],
+            )
             self.assertEqual(second, [])
 
             connection = await asyncpg.connect(DATABASE_URL)

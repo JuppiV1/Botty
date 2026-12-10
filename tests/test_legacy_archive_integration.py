@@ -29,7 +29,7 @@ SOURCE_DDL = {
     "hunt_profile": '"user" BIGINT',
     "inventory": "id BIGINT",
     "loot": "id INTEGER",
-    "market": "id BIGINT",
+    "market": "id BIGINT, item BIGINT",
     "market_history": "id INTEGER",
     "pets": '"user" BIGINT',
     "profile": '"user" BIGINT, name TEXT, money BIGINT',
@@ -110,9 +110,9 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                         ),
                         2,
                     )
-                finally:
-                    await admin.execute(f'DROP DATABASE IF EXISTS "{source_name}" WITH (FORCE)')
-                    await admin.close()
+            finally:
+                await admin.execute(f'DROP DATABASE IF EXISTS "{source_name}" WITH (FORCE)')
+                await admin.close()
 
         asyncio.run(exercise())
 
