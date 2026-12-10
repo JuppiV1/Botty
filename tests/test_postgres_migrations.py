@@ -45,12 +45,18 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                     "0003_archive_import_keys.sql",
                     "0004_version_legacy_archive_rows.sql",
                     "0005_legacy_coupon_key.sql",
+                    "0006_materialization_runs.sql",
                 ],
             )
             self.assertEqual(second, [])
 
             connection = await asyncpg.connect(DATABASE_URL)
             try:
+                self.assertTrue(
+                    await connection.fetchval(
+                        "SELECT to_regclass('public.legacy_materialization_runs') IS NOT NULL"
+                    )
+                )
                 await connection.execute(
                     "INSERT INTO players(discord_user_id, display_name, coins) VALUES($1, $2, $3)",
                     706062156570820640,
@@ -189,6 +195,27 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                                VALUES(2, 3, $1, 200)""",
                             706062156570820640,
                         )
+                # Multiple legacy inventory rows may reference the same item and owner.
+                await connection.execute(
+                    """INSERT INTO rpg_items
+                       (legacy_item_id, owner_id, name, value, item_type, damage, armor, hand)
+                       VALUES(28, $1, 'Duplicate-link test item', 1, 'Test', 0, 0, 'none')""",
+                    706062156570820640,
+                )
+                await connection.execute(
+                    """INSERT INTO player_inventory
+                       (owner_id, item_key, legacy_inventory_id, legacy_item_id, equipped)
+                       VALUES($1, 'legacy-inventory:1001', 1001, 28, FALSE),
+                             ($1, 'legacy-inventory:1002', 1002, 28, TRUE)""",
+                    706062156570820640,
+                )
+                self.assertEqual(
+                    await connection.fetchval(
+                        "SELECT COUNT(*) FROM player_inventory WHERE legacy_item_id = 28"
+                    ),
+                    2,
+                )
+
                 await connection.execute(
                     "INSERT INTO players(discord_user_id, display_name) VALUES($1, $2)",
                     800000000000000001,
