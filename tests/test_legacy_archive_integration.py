@@ -1,4 +1,4 @@
-"""End-to-end tests for the lossless archive importer on disposable PostgreSQL."""
+"""End-to-end archive importer tests on isolated disposable PostgreSQL databases."""
 
 import asyncio
 import os
@@ -45,36 +45,37 @@ SOURCE_DDL = {
 class LegacyArchiveIntegrationTests(unittest.TestCase):
     def test_dry_run_apply_and_snapshot_versioning(self):
         async def exercise():
-            admin = await asyncpg.connect(DATABASE_URL)
-            # Prepare the destination exactly as a fresh BottyRPG deployment would.
             from bottyrpg.db.migrations import MIGRATIONS_DIR
 
-            async with admin.transaction():
-                await admin.execute(
-                    """CREATE TABLE IF NOT EXISTS schema_migrations (
+            admin = await asyncpg.connect(DATABASE_URL)
+            source_name = "bottyrpg_legacy_archive_source_test"
+            destination_name = "bottyrpg_legacy_archive_destination_test"
+            source_url = DATABASE_URL.rsplit("/", 1)[0] + "/" + source_name
+            destination_url = DATABASE_URL.rsplit("/", 1)[0] + "/" + destination_name
+            source = None
+            destination = None
+            try:
+                for database_name in (source_name, destination_name):
+                    await admin.execute(f'DROP DATABASE IF EXISTS "{database_name}" WITH (FORCE)')
+                    await admin.execute(f'CREATE DATABASE "{database_name}"')
+
+                # Build a genuinely separate destination using every production migration.
+                destination = await asyncpg.connect(destination_url)
+                await destination.execute(
+                    """CREATE TABLE schema_migrations (
                         version TEXT PRIMARY KEY,
                         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )"""
                 )
-            for migration_path in sorted(MIGRATIONS_DIR.glob("*.sql")):
-                async with admin.transaction():
-                    already_applied = await admin.fetchval(
-                        "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)",
-                        migration_path.name,
-                    )
-                    if not already_applied:
-                        await admin.execute(migration_path.read_text(encoding="utf-8"))
-                        await admin.execute(
+                for migration_path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                    async with destination.transaction():
+                        await destination.execute(migration_path.read_text(encoding="utf-8"))
+                        await destination.execute(
                             "INSERT INTO schema_migrations(version) VALUES($1)",
                             migration_path.name,
                         )
 
-            source_name = "bottyrpg_legacy_archive_test"
-            await admin.execute(f'DROP DATABASE IF EXISTS "{source_name}" WITH (FORCE)')
-            await admin.execute(f'CREATE DATABASE "{source_name}"')
-            source_url = DATABASE_URL.rsplit("/", 1)[0] + "/" + source_name
-            source = await asyncpg.connect(source_url)
-            try:
+                source = await asyncpg.connect(source_url)
                 for table in SOURCE_TABLES:
                     await source.execute(
                         f'CREATE TABLE public."{table}" ({SOURCE_DDL[table]})'
@@ -87,21 +88,20 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                 await source.execute(
                     "INSERT INTO profile_god_cleanup_backup_20261203 VALUES(706062156570820640, 'Old God')"
                 )
-            finally:
                 await source.close()
+                source = None
 
-            env = {
-                "LEGACY_DATABASE_URL": source_url,
-                "BOTTYRPG_DATABASE_URL": DATABASE_URL,
-                "LEGACY_SOURCE_LABEL": "integration-test",
-            }
-            try:
+                env = {
+                    "LEGACY_DATABASE_URL": source_url,
+                    "BOTTYRPG_DATABASE_URL": destination_url,
+                    "LEGACY_SOURCE_LABEL": "integration-test",
+                }
                 with patch.dict(os.environ, env, clear=False):
                     dry = await run(apply=False)
                     self.assertEqual(dry["total_rows"], 4)
                     self.assertEqual(dry["mode"], "dry_run")
                     self.assertEqual(
-                        await admin.fetchval("SELECT COUNT(*) FROM legacy_import_batches"), 0
+                        await destination.fetchval("SELECT COUNT(*) FROM legacy_import_batches"), 0
                     )
 
                     first = await run(apply=True)
@@ -109,10 +109,10 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                     self.assertEqual(first["archived_rows"], 4)
                     self.assertEqual(first["batch_id"], second["batch_id"])
                     self.assertEqual(
-                        await admin.fetchval("SELECT COUNT(*) FROM legacy_import_rows"), 4
+                        await destination.fetchval("SELECT COUNT(*) FROM legacy_import_rows"), 4
                     )
                     self.assertEqual(
-                        await admin.fetchval(
+                        await destination.fetchval(
                             "SELECT COUNT(*) FROM legacy_import_rows WHERE source_table = 'market'"
                         ),
                         1,
@@ -127,14 +127,19 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                     self.assertNotEqual(first["source_fingerprint"], third["source_fingerprint"])
                     self.assertNotEqual(first["batch_id"], third["batch_id"])
                     self.assertEqual(
-                        await admin.fetchval(
+                        await destination.fetchval(
                             """SELECT COUNT(*) FROM legacy_import_rows
                                WHERE source_table = 'profile' AND source_key = '[706062156570820640]'"""
                         ),
                         2,
                     )
             finally:
-                await admin.execute(f'DROP DATABASE IF EXISTS "{source_name}" WITH (FORCE)')
+                if source is not None:
+                    await source.close()
+                if destination is not None:
+                    await destination.close()
+                for database_name in (source_name, destination_name):
+                    await admin.execute(f'DROP DATABASE IF EXISTS "{database_name}" WITH (FORCE)')
                 await admin.close()
 
         asyncio.run(exercise())
