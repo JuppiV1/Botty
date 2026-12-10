@@ -1,4 +1,4 @@
-"""Ensure the installable application contains only independently authored modules."""
+"""Ensure the installable application and active tree exclude legacy runtime code."""
 
 from pathlib import Path
 import unittest
@@ -21,6 +21,13 @@ EXPECTED_FILES = {
     "cogs/general.py",
 }
 
+LEGACY_RUNTIME_PATHS = (
+    "discord_botty.py",
+    "botty_help.py",
+    "setup_okapi.py",
+    "okapi",
+)
+
 
 class CleanRoomTests(unittest.TestCase):
     def test_application_package_contains_only_new_modules(self):
@@ -30,6 +37,10 @@ class CleanRoomTests(unittest.TestCase):
             if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
         }
         self.assertEqual(actual, EXPECTED_FILES)
+
+    def test_legacy_runtime_entrypoints_and_okapi_are_absent(self):
+        for relative in LEGACY_RUNTIME_PATHS:
+            self.assertFalse((ROOT / relative).exists(), f"legacy runtime path remains: {relative}")
 
     def test_application_has_no_legacy_source_markers(self):
         forbidden = ("idlerpg", "gelbpunkt", "diniboy")

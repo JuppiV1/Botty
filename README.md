@@ -1,15 +1,25 @@
-# BottyRPG — Phase 1 foundation
+# BottyRPG
 
-BottyRPG is a new, independently implemented Discord RPG project. This Phase 1 package establishes the application foundation; it does not yet include the full RPG feature set or import live player records.
+BottyRPG is a clean-room, independently implemented Discord RPG project. The current branch contains the application foundation, destination database schema, and a first-pass legacy-data archive tool. The actual RPG gameplay systems are still being built.
 
-## Clean-room and data-safety rules
+## Clean-room and provenance
 
-- This implementation is newly written. The previous Botty repository is used only as a functional and database-compatibility reference.
-- No IdleRPG source files, translations, artwork, or copied documentation are included in this package.
-- The previous repository and its PostgreSQL database must remain untouched during development.
-- Do not point this new application at the old database. Phase 1 uses a separate database named `bottyrpg`.
-- Legacy data import will be a later, separately tested step. It must start with a verified backup, a read-only schema/data audit, a mapping report, and a dry run. Never run both bots as writers against the same player records.
-- A project license has intentionally not been selected yet. Choose one after reviewing the complete provenance of any future assets and dependencies.
+- The current application package is independently authored and does not include the previous IdleRPG-derived implementation.
+- Earlier commits in this repository did contain code derived from IdleRPG under AGPL-3.0. Those commits remain in Git history; this branch cleanup does not rewrite history or erase provenance.
+- Do not copy or adapt historical implementation code, translations, artwork, or documentation into the new application.
+- Feature notes under docs/feature-specs/ are requirements for future independent implementation, not working code.
+- A project license has not yet been selected. Decide it only after reviewing all future code and asset provenance.
+
+## Data safety
+
+- Keep the original Botty checkout, containers, PostgreSQL volume, and database unchanged.
+- The new application uses a separate PostgreSQL database named bottyrpg.
+- Never connect the new bot to the legacy production database.
+- The original backup must remain unchanged and outside Git.
+- The legacy archive tool defaults to a read-only dry run. Its explicit --apply mode writes a lossless raw archive into the new database only; it does not populate gameplay tables or perform cutover.
+- Do not run both bot versions as writers against the same player records.
+
+See the legacy data audit (docs/legacy-data-mapping.md), migration safety plan (docs/legacy-data-migration.md), and handoff (BOTTYRPG_HANDOFF.md) before any data operation.
 
 ## Requirements
 
@@ -22,51 +32,44 @@ BottyRPG is a new, independently implemented Discord RPG project. This Phase 1 p
 ```powershell
 Copy-Item .env.example .env
 notepad .env
-```
-
-Set a long random `POSTGRES_PASSWORD`, your `DISCORD_BOT_TOKEN`, and your Discord numeric user ID in `BOT_OWNER_IDS` (comma-separated if there is more than one).
-
-Start the isolated services:
-
-```powershell
 docker compose up -d
-```
-
-Create and activate a virtual environment, then install the project:
-
-```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-```
-
-Run database migrations and start the bot:
-
-```powershell
 python -m bottyrpg migrate
 python -m bottyrpg
 ```
 
-## Phase 1 commands
+Set a long random POSTGRES_PASSWORD, your DISCORD_BOT_TOKEN, and your Discord numeric user ID in BOT_OWNER_IDS. Never commit .env or database dumps.
 
-- `/about` — application version and source link.
-- `/health` — checks Discord process, PostgreSQL, and Redis availability.
-- `/admin ping` — owner-only permission-gated test command.
+## Current commands
 
-The bot does not sync global slash commands until it has successfully connected and initialized its services. For development, set `DISCORD_GUILD_ID` only if you later add that optional setting; it is not required in this foundation.
+- /about — show BottyRPG version and source.
+- /health — check PostgreSQL and Redis.
+- /admin ping — verify the configured owner permission gate.
 
-## Tests and checks
+The bot syncs slash commands after connecting to its services. Gameplay commands are not implemented yet.
+
+## Legacy archive (not gameplay import)
+
+After the destination migrations are applied, set LEGACY_DATABASE_URL to an isolated, read-only restored copy of the old backup and BOTTYRPG_DATABASE_URL to the separate new database. Run:
+
+```powershell
+python scripts/import_legacy.py
+```
+
+This reports the source fingerprint and row counts without writing. Only after reviewing the report and ensuring the destination is correct should the raw archive mode be considered:
+
+```powershell
+python scripts/import_legacy.py --apply
+```
+
+Do not use --apply against production or an unverified source. This step preserves source rows in legacy_import_rows; it does not convert them into playable characters, inventory, guilds, or balances. A normalized importer and full reconciliation are separate future gates.
+
+## Tests
 
 ```powershell
 python -m unittest discover -s tests -v
-python -m compileall -q bottyrpg tests
+python -m compileall -q bottyrpg tests scripts
 ```
-
-## Current limitations
-
-Phase 1 intentionally does not implement player creation, economy, inventory, combat, trading, raids, hunting, AI chat, image hosting, or legacy import. Those features will be designed and tested as independent modules in later phases. The database migration runner is idempotent and tracks applied migration filenames.
-
-## Legacy data preservation
-
-Read [the migration safety plan](docs/legacy-data-migration.md) before touching any existing Botty data. No import command is provided in Phase 1 by design.

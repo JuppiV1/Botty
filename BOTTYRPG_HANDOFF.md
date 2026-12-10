@@ -8,7 +8,7 @@ The installable `bottyrpg` package contains only the independently authored appl
 - Environment configuration and service connections
 - PostgreSQL migration runner
 
-The previous implementation and its bundled assets, translations, and modules have been removed from the current working tree on this branch. They are not part of the installable package or its runtime imports.
+The previous implementation, its root-level bot entrypoint/help module, Okapi helper, bundled assets, translations, and old package modules have been removed from the current working tree on this branch. They are not part of the installable package or runtime imports. Earlier feature notes were retained only as rewritten, explicitly planned product requirements under docs/feature-specs/.
 
 ## Provenance and history
 
@@ -22,5 +22,6 @@ The legacy PostgreSQL backup is retained separately by the project owner. The da
 
 - Do not merge this branch until CI passes consistently, the archive importer receives a security and completeness review, and a complete source-to-destination reconciliation plan is reviewed.
 - Do not connect the new bot to the legacy production database.
+- The root-level legacy Discord bot and Okapi runtime have been removed from this branch; only the new python -m bottyrpg entrypoint is supported.
 - Do not overwrite or delete the original backup.
 - Preserve source rows and report unresolved references during future imports.
