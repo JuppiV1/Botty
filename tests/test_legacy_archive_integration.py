@@ -46,6 +46,29 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
     def test_dry_run_apply_and_snapshot_versioning(self):
         async def exercise():
             admin = await asyncpg.connect(DATABASE_URL)
+            # Prepare the destination exactly as a fresh BottyRPG deployment would.
+            from bottyrpg.db.migrations import MIGRATIONS_DIR
+
+            async with admin.transaction():
+                await admin.execute(
+                    """CREATE TABLE IF NOT EXISTS schema_migrations (
+                        version TEXT PRIMARY KEY,
+                        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )"""
+                )
+            for migration_path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                async with admin.transaction():
+                    already_applied = await admin.fetchval(
+                        "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = $1)",
+                        migration_path.name,
+                    )
+                    if not already_applied:
+                        await admin.execute(migration_path.read_text(encoding="utf-8"))
+                        await admin.execute(
+                            "INSERT INTO schema_migrations(version) VALUES($1)",
+                            migration_path.name,
+                        )
+
             source_name = "bottyrpg_legacy_archive_test"
             await admin.execute(f'DROP DATABASE IF EXISTS "{source_name}" WITH (FORCE)')
             await admin.execute(f'CREATE DATABASE "{source_name}"')
