@@ -106,6 +106,16 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
 
                     first = await run(apply=True)
                     second = await run(apply=True)
+                    from scripts.plan_legacy_materialization import run as run_preflight
+
+                    preflight = await run_preflight(first["batch_id"])
+                    self.assertTrue(preflight["ready_for_normalization"])
+                    self.assertFalse(preflight["writes_performed"])
+                    self.assertEqual(preflight["expected_archived_rows"], 4)
+                    self.assertEqual(
+                        preflight["expected_special_cases"]["listed_items_without_inventory"],
+                        1,
+                    )
                     self.assertEqual(first["archived_rows"], 4)
                     self.assertEqual(first["batch_id"], second["batch_id"])
                     self.assertEqual(
