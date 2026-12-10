@@ -86,6 +86,20 @@ def row_source_key(table: str, payload: dict[str, Any], occurrence: int) -> str:
     return f"sha256:{digest}:{occurrence}"
 
 
+REQUIRED_ARCHIVE_MIGRATIONS = frozenset(
+    {
+        "0001_initial.sql",
+        "0002_legacy_domain_schema.sql",
+        "0003_archive_import_keys.sql",
+        "0004_version_legacy_archive_rows.sql",
+    }
+)
+
+
+def missing_archive_migrations(applied_versions: set[str]) -> list[str]:
+    return sorted(REQUIRED_ARCHIVE_MIGRATIONS - applied_versions)
+
+
 def target_dsn(environ: dict[str, str]) -> str:
     direct = environ.get("BOTTYRPG_DATABASE_URL", "").strip()
     if direct:
@@ -165,12 +179,25 @@ async def run(apply: bool) -> dict[str, Any]:
         )
         if tuple(source_identity) == tuple(destination_identity):
             raise ValueError("Source and destination resolve to the same PostgreSQL database; refusing to continue.")
-        schema_ready = await destination.fetchval(
+        migration_table_ready = await destination.fetchval(
+            "SELECT to_regclass('public.schema_migrations') IS NOT NULL"
+        )
+        if not migration_table_ready:
+            raise RuntimeError("BottyRPG migrations are not applied to the destination database.")
+        applied_versions = {
+            row["version"] for row in await destination.fetch("SELECT version FROM schema_migrations")
+        }
+        missing_versions = missing_archive_migrations(applied_versions)
+        if missing_versions:
+            raise RuntimeError(
+                "Destination is missing required archive migrations: " + ", ".join(missing_versions)
+            )
+        archive_tables_ready = await destination.fetchval(
             "SELECT to_regclass('public.legacy_import_rows') IS NOT NULL "
             "AND to_regclass('public.legacy_import_batches') IS NOT NULL"
         )
-        if not schema_ready:
-            raise RuntimeError("BottyRPG migrations are not applied to the destination database.")
+        if not archive_tables_ready:
+            raise RuntimeError("Destination archive tables are missing; apply BottyRPG migrations first.")
 
         snapshot, fingerprint = await read_legacy_snapshot(source)
         counts = {table: len(rows) for table, rows in snapshot.items()}

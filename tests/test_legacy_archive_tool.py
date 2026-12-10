@@ -1,6 +1,13 @@
 import unittest
 
-from scripts.import_legacy import TABLE_KEYS, canonical_json, row_source_key, same_database
+from scripts.import_legacy import (
+    REQUIRED_ARCHIVE_MIGRATIONS,
+    TABLE_KEYS,
+    canonical_json,
+    missing_archive_migrations,
+    row_source_key,
+    same_database,
+)
 
 
 class LegacyArchiveToolTests(unittest.TestCase):
@@ -34,6 +41,16 @@ class LegacyArchiveToolTests(unittest.TestCase):
                 "user_settings": ("user",),
             },
         )
+
+    def test_archive_requires_repeat_safe_migrations(self):
+        self.assertEqual(
+            missing_archive_migrations({"0001_initial.sql", "0002_legacy_domain_schema.sql"}),
+            [
+                "0003_archive_import_keys.sql",
+                "0004_version_legacy_archive_rows.sql",
+            ],
+        )
+        self.assertEqual(missing_archive_migrations(set(REQUIRED_ARCHIVE_MIGRATIONS)), [])
 
     def test_primary_key_rows_get_stable_keys(self):
         row = {"id": 26, "name": "Dread Howlet"}
