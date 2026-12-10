@@ -79,3 +79,18 @@ Every imported source row must also be written to legacy_import_rows with its or
 8. Stop the old bot before any final cutover. Never let both applications write to the same economy.
 
 The migration file creates destination tables only. It is not an importer and does not touch the old database.
+
+## Lossless archive tool
+
+`scripts/import_legacy.py` is the first import gate. It reads the source through a
+read-only PostgreSQL transaction, snapshots all audited source tables (including
+zero-row tables and the historical profile cleanup backup), generates a stable
+fingerprint, and reports row counts. It defaults to dry-run and performs no writes.
+It refuses to proceed if source and destination identify the same database.
+
+After the destination migrations are applied, an explicit `--apply` writes every
+source row to `legacy_import_rows` and records an import batch. The archive is
+idempotent by source table and stable source key. This is a preservation layer,
+not yet a gameplay import: it deliberately does not populate normalized player,
+inventory, guild, or market tables. Review the dry-run report and the archive
+counts before implementing and running the separate normalized materializer.
