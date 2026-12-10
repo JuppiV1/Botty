@@ -280,7 +280,7 @@ def build_report(
             "transactions_with_external_participants": external_transaction_participants,
         },
         "ready_for_normalization": (
-            not issues and unlisted_without_inventory == 0 and not archive_count_mismatches
+            not issues and not unlisted_without_inventory and not archive_count_mismatches
         ),
         "writes_performed": False,
         "notes": [
