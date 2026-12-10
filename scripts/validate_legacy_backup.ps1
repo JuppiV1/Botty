@@ -132,7 +132,8 @@ try {
     }
 }
 finally {
-    if (& docker inspect $containerName *> $null; $LASTEXITCODE -eq 0) {
+    & docker inspect $containerName *> $null
+    if ($LASTEXITCODE -eq 0) {
         & docker rm --force $containerName *> $null
     }
     foreach ($name in $environmentNames) {
