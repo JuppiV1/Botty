@@ -66,6 +66,10 @@ class LegacyArchiveToolTests(unittest.TestCase):
     def test_json_is_deterministic(self):
         self.assertEqual(canonical_json({"b": 2, "a": 1}), '{"a":1,"b":2}')
 
+    def test_non_finite_float_values_remain_valid_json(self):
+        self.assertEqual(canonical_json({"alpha": float("nan")}), '{"alpha":"nan"}')
+        self.assertEqual(canonical_json({"alpha": float("inf")}), '{"alpha":"inf"}')
+
     def test_refuses_same_database_target(self):
         self.assertTrue(
             same_database(
