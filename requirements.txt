@@ -1,4 +1,0 @@
-discord.py>=2.4,<3
-asyncpg>=0.29,<1
-redis[hiredis]>=5,<7
-python-dotenv>=1,<2

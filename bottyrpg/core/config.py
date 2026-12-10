@@ -52,9 +52,18 @@ class Settings:
         return f"postgresql://{user}:{password}@{self.postgres_host}:{self.postgres_port}/{database}"
 
     @classmethod
-    def from_env(cls, environ: dict[str, str] | None = None) -> "Settings":
+    def from_env(
+        cls,
+        environ: dict[str, str] | None = None,
+        *,
+        require_discord_token: bool = True,
+    ) -> "Settings":
         values = os.environ if environ is None else environ
-        token = _required("DISCORD_BOT_TOKEN", values)
+        token = (
+            _required("DISCORD_BOT_TOKEN", values)
+            if require_discord_token
+            else values.get("DISCORD_BOT_TOKEN", "").strip()
+        )
         password = _required("POSTGRES_PASSWORD", values)
 
         raw_owner_ids = values.get("BOT_OWNER_IDS", "").strip()

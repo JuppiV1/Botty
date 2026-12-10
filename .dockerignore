@@ -1,7 +1,13 @@
 .git
 .env
+.env.*
 .venv
+venv
 __pycache__
 .pytest_cache
 .ruff_cache
 *.pyc
+*.dump
+*.backup
+*.sqlite
+*.sqlite3

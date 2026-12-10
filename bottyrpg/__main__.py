@@ -16,10 +16,16 @@ def main() -> None:
     parser.add_argument("command", nargs="?", choices=("run", "migrate"), default="run")
     args = parser.parse_args()
     load_dotenv()
-    settings = Settings.from_env()
+    settings = Settings.from_env(require_discord_token=args.command != "migrate")
 
     if args.command == "migrate":
-        asyncio.run(apply_migrations(settings))
+        applied = asyncio.run(apply_migrations(settings))
+        if applied:
+            print("Applied database migrations:")
+            for migration in applied:
+                print(f"  - {migration}")
+        else:
+            print("Database schema is already up to date.")
         return
 
     from bottyrpg.core.logging import configure_logging
