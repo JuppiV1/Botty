@@ -8,11 +8,12 @@ from unittest.mock import patch
 import asyncpg
 
 from scripts.import_legacy import SOURCE_TABLES, run
+from scripts.materialize_legacy import run as run_materializer
 
 
 DATABASE_URL = os.environ.get("BOTTYRPG_TEST_DATABASE_URL")
 SOURCE_DDL = {
-    "allitems": "id BIGINT, owner BIGINT",
+    "allitems": "id BIGINT, owner BIGINT, name TEXT, value INTEGER, type TEXT, damage NUMERIC, armor NUMERIC, signature TEXT, original_type TEXT, original_name TEXT, hand TEXT",
     "bans": '"user" BIGINT',
     "chess_matches": "id INTEGER",
     "chess_players": '"user" BIGINT',
@@ -29,10 +30,10 @@ SOURCE_DDL = {
     "hunt_profile": '"user" BIGINT',
     "inventory": "id BIGINT",
     "loot": "id INTEGER",
-    "market": "id BIGINT, item BIGINT",
+    "market": "id BIGINT, item BIGINT, price INTEGER, published TIMESTAMPTZ",
     "market_history": "id INTEGER",
     "pets": '"user" BIGINT',
-    "profile": '"user" BIGINT, name TEXT, money BIGINT',
+    "profile": '"user" BIGINT, name TEXT, money BIGINT, xp INTEGER',
     "profile_god_cleanup_backup_20261203": '"user" BIGINT, god TEXT',
     "reminders": "id INTEGER",
     "server": "id BIGINT",
@@ -83,8 +84,8 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                 await source.execute(
                     "INSERT INTO profile VALUES(706062156570820640, 'Archive Test', 500)"
                 )
-                await source.execute("INSERT INTO allitems VALUES(26, 706062156570820640)")
-                await source.execute("INSERT INTO market VALUES(1, 26)")
+                await source.execute("""INSERT INTO allitems VALUES(26, 706062156570820640, 'Dread Howlet', 232, 'Howlet', 88, 0, NULL, NULL, NULL, 'right')""")
+                await source.execute("INSERT INTO market VALUES(1, 26, 400, NOW())")
                 await source.execute(
                     "INSERT INTO profile_god_cleanup_backup_20261203 VALUES(706062156570820640, 'Old God')"
                 )
@@ -116,6 +117,32 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                         preflight["expected_special_cases"]["listed_items_without_inventory"],
                         1,
                     )
+
+                    materialize_dry = await run_materializer(first["batch_id"], apply=False)
+                    self.assertFalse(materialize_dry["writes_performed"])
+                    self.assertEqual(
+                        await destination.fetchval("SELECT COUNT(*) FROM players"), 0
+                    )
+
+                    materialized = await run_materializer(first["batch_id"], apply=True)
+                    self.assertEqual(materialized["mode"], "apply")
+                    self.assertEqual(
+                        await destination.fetchval("SELECT COUNT(*) FROM players"), 1
+                    )
+                    self.assertEqual(
+                        await destination.fetchval("SELECT COUNT(*) FROM rpg_items"), 1
+                    )
+                    self.assertEqual(
+                        await destination.fetchval("SELECT COUNT(*) FROM item_market_listings"), 1
+                    )
+                    self.assertEqual(
+                        await destination.fetchval("SELECT COUNT(*) FROM player_inventory"), 0
+                    )
+                    self.assertEqual(
+                        await destination.fetchval("SELECT COUNT(*) FROM legacy_materialization_runs"), 1
+                    )
+                    with self.assertRaises(ValueError):
+                        await run_materializer(first["batch_id"], apply=True)
                     self.assertEqual(first["archived_rows"], 4)
                     self.assertEqual(first["batch_id"], second["batch_id"])
                     self.assertEqual(
