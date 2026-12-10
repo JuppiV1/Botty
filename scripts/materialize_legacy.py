@@ -518,6 +518,7 @@ async def run(batch_id: int, apply: bool) -> dict[str, Any]:
                 "equipment_items": "rpg_items",
                 "inventory_links": "player_inventory",
                 "equipment_market_listings": "item_market_listings",
+                "market_history": "item_market_history",
                 "guilds": "rpg_guilds",
                 "guild_memberships": "guild_memberships",
                 "cities": "guild_cities",
