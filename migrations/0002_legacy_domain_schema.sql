@@ -230,7 +230,7 @@ CREATE TABLE IF NOT EXISTS player_coupons (
 CREATE TABLE IF NOT EXISTS player_reminders (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     legacy_reminder_id INTEGER NOT NULL UNIQUE,
-    player_id BIGINT NOT NULL REFERENCES players(discord_user_id) ON DELETE CASCADE,
+    player_id BIGINT NOT NULL,
     content TEXT NOT NULL, internal_id UUID,
     ends_at TIMESTAMP NOT NULL, channel_id BIGINT NOT NULL,
     starts_at TIMESTAMP NOT NULL,
