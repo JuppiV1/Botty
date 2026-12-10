@@ -161,6 +161,11 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                             706062156570820640,
                         )
                 await connection.execute(
+                    "INSERT INTO players(discord_user_id, display_name) VALUES($1, $2)",
+                    800000000000000001,
+                    "Offer Buyer",
+                )
+                await connection.execute(
                     """INSERT INTO hunting_market_offers
                        (legacy_offer_id, legacy_item_id, seller_id, buyer_id, price)
                        VALUES(1, 3, $1, $2, 50)""",
