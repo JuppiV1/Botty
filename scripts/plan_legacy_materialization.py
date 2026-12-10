@@ -35,9 +35,25 @@ def build_report(
     batch_id: int,
     fingerprint: str,
     archived_rows: list[dict[str, Any]],
+    expected_table_counts: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     tables = _payloads(archived_rows)
-    counts = {name: len(rows) for name, rows in sorted(tables.items())}
+    actual_counts = {name: len(rows) for name, rows in tables.items()}
+    if expected_table_counts is None:
+        expected_table_counts = actual_counts.copy()
+    all_table_names = set(actual_counts) | set(expected_table_counts)
+    counts = {
+        name: actual_counts.get(name, 0)
+        for name in sorted(all_table_names)
+    }
+    archive_count_mismatches = {
+        name: {
+            "expected": expected_table_counts.get(name, 0),
+            "archived": actual_counts.get(name, 0),
+        }
+        for name in sorted(all_table_names)
+        if expected_table_counts.get(name, 0) != actual_counts.get(name, 0)
+    }
 
     profiles = tables.get("profile", [])
     items = tables.get("allitems", [])
@@ -252,7 +268,9 @@ def build_report(
         "batch_id": batch_id,
         "source_fingerprint": fingerprint.strip(),
         "archived_rows": len(archived_rows),
+        "expected_archived_rows": sum(expected_table_counts.values()),
         "source_table_counts": counts,
+        "archive_count_mismatches": archive_count_mismatches,
         "normalized_candidate_counts": normalized_counts,
         "blocking_reference_issues": issues,
         "expected_special_cases": {
@@ -261,7 +279,9 @@ def build_report(
             "market_listings_with_unowned_item": unowned_market_listings,
             "transactions_with_external_participants": external_transaction_participants,
         },
-        "ready_for_normalization": not issues and unlisted_without_inventory == 0,
+        "ready_for_normalization": (
+            not issues and unlisted_without_inventory == 0 and not archive_count_mismatches
+        ),
         "writes_performed": False,
         "notes": [
             "This is a read-only planning report; it does not create players or populate gameplay tables.",
@@ -277,7 +297,7 @@ async def run(batch_id: int) -> dict[str, Any]:
     connection = await asyncpg.connect(target_dsn(os.environ), command_timeout=120)
     try:
         batch = await connection.fetchrow(
-            """SELECT id, source_fingerprint, status
+            """SELECT id, source_fingerprint, status, report
                FROM legacy_import_batches WHERE id = $1""",
             batch_id,
         )
@@ -287,6 +307,12 @@ async def run(batch_id: int) -> dict[str, Any]:
             raise ValueError(
                 f"Archive batch {batch_id} has status {batch['status']!r}; only imported batches can be planned."
             )
+        batch_report = batch["report"]
+        if isinstance(batch_report, str):
+            batch_report = json.loads(batch_report)
+        expected_table_counts = batch_report.get("tables")
+        if not isinstance(expected_table_counts, dict):
+            raise ValueError(f"Archive batch {batch_id} has no verified per-table row counts.")
         rows = await connection.fetch(
             """SELECT source_table, payload
                FROM legacy_import_rows
@@ -298,6 +324,7 @@ async def run(batch_id: int) -> dict[str, Any]:
             batch_id,
             batch["source_fingerprint"],
             [dict(row) for row in rows],
+            {str(name): int(count) for name, count in expected_table_counts.items()},
         )
     finally:
         await connection.close()

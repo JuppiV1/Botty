@@ -28,6 +28,22 @@ class LegacyMaterializationPlanTests(unittest.TestCase):
         self.assertFalse(report["ready_for_normalization"])
         self.assertEqual(report["blocking_reference_issues"]["inventory_item_missing"], 1)
 
+    def test_missing_archived_rows_block_normalization(self):
+        rows = [
+            {"source_table": "profile", "payload": {"user": 100, "guild": 0}},
+        ]
+        report = build_report(
+            8,
+            "e" * 64,
+            rows,
+            {"profile": 1, "allitems": 3},
+        )
+        self.assertFalse(report["ready_for_normalization"])
+        self.assertEqual(
+            report["archive_count_mismatches"]["allitems"],
+            {"expected": 3, "archived": 0},
+        )
+
     def test_external_transaction_participants_are_non_blocking(self):
         rows = [
             {"source_table": "profile", "payload": {"user": 100, "guild": 0}},
