@@ -12,7 +12,7 @@ from scripts.import_legacy import SOURCE_TABLES, run
 
 DATABASE_URL = os.environ.get("BOTTYRPG_TEST_DATABASE_URL")
 SOURCE_DDL = {
-    "allitems": "id BIGINT",
+    "allitems": "id BIGINT, owner BIGINT",
     "bans": '"user" BIGINT',
     "chess_matches": "id INTEGER",
     "chess_players": '"user" BIGINT',
@@ -83,7 +83,7 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                 await source.execute(
                     "INSERT INTO profile VALUES(706062156570820640, 'Archive Test', 500)"
                 )
-                await source.execute("INSERT INTO allitems VALUES(26)")
+                await source.execute("INSERT INTO allitems VALUES(26, 706062156570820640)")
                 await source.execute("INSERT INTO market VALUES(1, 26)")
                 await source.execute(
                     "INSERT INTO profile_god_cleanup_backup_20261203 VALUES(706062156570820640, 'Old God')"
