@@ -1,81 +1,72 @@
-# Botty
+# BottyRPG — Phase 1 foundation
 
-Botty is a Discord bot with an Ollama-powered chat assistant and an integrated RPG game.
+BottyRPG is a new, independently implemented Discord RPG project. This Phase 1 package establishes the application foundation; it does not yet include the full RPG feature set or import live player records.
 
-## Features
+## Clean-room and data-safety rules
 
-- Discord chat and help modes powered by a local Ollama model
-- RPG characters, classes, equipment, adventures and battles
-- Hunting encounters and a player-to-player market
-- Gods, God Monsters, raids and player progression
-- Server, economy and moderation utilities
-- PostgreSQL persistence and Redis-backed coordination
+- This implementation is newly written. The previous Botty repository is used only as a functional and database-compatibility reference.
+- No IdleRPG source files, translations, artwork, or copied documentation are included in this package.
+- The previous repository and its PostgreSQL database must remain untouched during development.
+- Do not point this new application at the old database. Phase 1 uses a separate database named `bottyrpg`.
+- Legacy data import will be a later, separately tested step. It must start with a verified backup, a read-only schema/data audit, a mapping report, and a dry run. Never run both bots as writers against the same player records.
+- A project license has intentionally not been selected yet. Choose one after reviewing the complete provenance of any future assets and dependencies.
 
 ## Requirements
 
-- Python 3.11 or newer
-- Docker Desktop (for PostgreSQL, Redis and the image service)
+- Python 3.11+
+- Docker Desktop with Docker Compose
 - A Discord application and bot token
-- Ollama, if you want to use the AI chat features
 
-## Setup
-
-1. Clone this repository.
-2. Create your environment file:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-3. Set `DISCORD_BOT_TOKEN` and `POSTGRES_PASSWORD` in `.env`. Use the same PostgreSQL password in `bottyrpg/config.toml`.
-4. Create the local RPG configuration:
-
-   ```powershell
-   Copy-Item bottyrpg/config_example.toml bottyrpg/config.toml
-   ```
-
-5. Edit `bottyrpg/config.toml`. Set its PostgreSQL password to match `.env`, then set the required Discord IDs.
-6. Start the supporting services:
-
-   ```powershell
-   docker compose up -d
-   ```
-
-7. Install Python dependencies and start Botty:
-
-   ```powershell
-   py -m pip install -r requirements.txt
-   py discord_botty.py
-   ```
-
-Never commit `.env`, `bottyrpg/config.toml`, database files or API credentials.
-
-## Configuration
-
-- `.env.example` documents the environment variables used by the main bot.
-- `bottyrpg/config_example.toml` is the template for the RPG module.
-- `BOTTY_SOURCE_URL` controls the source link displayed by the bot. It defaults to this repository.
-- `BOT_PREFIX` controls the prefix used by Botty and the RPG module.
-- PostgreSQL and Redis connection settings are stored in `bottyrpg/config.toml`.
-
-## Development
-
-Run the RPG regression tests:
+## Windows PowerShell setup
 
 ```powershell
-py -m unittest discover -s bottyrpg/tests -v
-py -m compileall -q bottyrpg discord_botty.py botty_help.py
+Copy-Item .env.example .env
+notepad .env
 ```
 
-Feature notes:
+Set a long random `POSTGRES_PASSWORD`, your `DISCORD_BOT_TOKEN`, and your Discord numeric user ID in `BOT_OWNER_IDS` (comma-separated if there is more than one).
 
-- [Hunting](HUNTING.md)
-- [God system](GOD_SYSTEM_UPDATE.md)
-- [City development](CITY_DEVELOPMENT.md)
-- [Image storage](IMAGE_STORAGE.md)
+Start the isolated services:
 
-## License and attribution
+```powershell
+docker compose up -d
+```
 
-Botty contains original Botty code and modifications alongside code derived from the IdleRPG project. The inherited portions remain under the GNU Affero General Public License v3.0 or later. Their original copyright and license notices are retained in the relevant files; see [bottyrpg/LICENSE](bottyrpg/LICENSE).
+Create and activate a virtual environment, then install the project:
 
-If you modify and operate the AGPL-covered portions over a network, comply with the applicable source-code offer requirements, including AGPL section 13.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+Run database migrations and start the bot:
+
+```powershell
+python -m bottyrpg migrate
+python -m bottyrpg
+```
+
+## Phase 1 commands
+
+- `/about` — application version and source link.
+- `/health` — checks Discord process, PostgreSQL, and Redis availability.
+- `/admin ping` — owner-only permission-gated test command.
+
+The bot does not sync global slash commands until it has successfully connected and initialized its services. For development, set `DISCORD_GUILD_ID` only if you later add that optional setting; it is not required in this foundation.
+
+## Tests and checks
+
+```powershell
+python -m unittest discover -s tests -v
+python -m compileall -q bottyrpg tests
+```
+
+## Current limitations
+
+Phase 1 intentionally does not implement player creation, economy, inventory, combat, trading, raids, hunting, AI chat, image hosting, or legacy import. Those features will be designed and tested as independent modules in later phases. The database migration runner is idempotent and tracks applied migration filenames.
+
+## Legacy data preservation
+
+Read [the migration safety plan](docs/legacy-data-migration.md) before touching any existing Botty data. No import command is provided in Phase 1 by design.
