@@ -14,6 +14,7 @@ import os
 from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
+from uuid import UUID
 from typing import Any
 
 import asyncpg
@@ -43,6 +44,24 @@ REQUIRED_MIGRATIONS = {
 def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
 
+
+
+def _decimal(value: Any) -> Decimal | None:
+    if value is None or isinstance(value, Decimal):
+        return value
+    return Decimal(str(value))
+
+
+def _datetime(value: Any) -> datetime | None:
+    if value is None or isinstance(value, datetime):
+        return value
+    return datetime.fromisoformat(value)
+
+
+def _uuid(value: Any) -> UUID | None:
+    if value is None or isinstance(value, UUID):
+        return value
+    return UUID(str(value))
 
 def _group(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -182,11 +201,11 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
             row.get("marriage"), row.get("background"), row.get("guild"),
             row.get("class"), row.get("deaths") or 0, row.get("completed") or 0,
             row.get("lovescore") or 0, row.get("guildrank") or "Member",
-            row.get("backgrounds"), row.get("puzzles") or 0, row.get("atkmultiply"),
-            row.get("defmultiply"), row.get("crates_common") or 0,
+            row.get("backgrounds"), row.get("puzzles") or 0, _decimal(row.get("atkmultiply")),
+            _decimal(row.get("defmultiply")), row.get("crates_common") or 0,
             row.get("crates_uncommon") or 0, row.get("crates_rare") or 0,
             row.get("crates_magic") or 0, row.get("crates_legendary") or 0,
-            row.get("luck"), row.get("god"), row.get("favor") or 0,
+            _decimal(row.get("luck")), row.get("god"), row.get("favor") or 0,
             row.get("race"), row.get("cv"), row.get("reset_points") or 0,
             row.get("chocolates") or 0, row.get("trickortreat") or 0,
             row.get("eastereggs") or 0,
@@ -240,7 +259,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                 signature, original_type, original_name, hand, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)""",
             row["id"], row.get("owner"), row["name"], row["value"], row["type"],
-            row["damage"], row["armor"], row.get("signature"), row.get("original_type"),
+            _decimal(row["damage"]), _decimal(row["armor"]), row.get("signature"), row.get("original_type"),
             row.get("original_name"), row["hand"], _json(row),
         )
         counts["equipment_items"] += 1
@@ -276,7 +295,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)""",
             row["id"], row["item"], row["name"], row["value"], row["type"],
             row["damage"], row["armor"], row.get("signature"), row["price"],
-            row.get("timestamp"), row["offer"], _json(row),
+            _datetime(row.get("timestamp")), row["offer"], _json(row),
         )
         counts["market_history"] += 1
 
@@ -297,7 +316,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)""",
             row["id"], row["owner"], row["name"], row["rarity"], row["item_type"],
             row["value"], row.get("god_name"), row["source_monster"],
-            row["created_at"], _json(row),
+            _datetime(row["created_at"]), _json(row),
         )
         counts["hunting_items"] += 1
 
@@ -307,7 +326,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                (legacy_listing_id, legacy_item_id, seller_id, price, published_at, source_payload)
                VALUES($1,$2,$3,$4,$5,$6::jsonb)""",
             row["id"], row["item_id"], row["seller"], row["price"],
-            row["published"], _json(row),
+            _datetime(row["published"]), _json(row),
         )
         counts["hunting_market_listings"] += 1
 
@@ -317,7 +336,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                (legacy_offer_id, legacy_item_id, seller_id, buyer_id, price, created_at, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)""",
             row["id"], row["item_id"], row["seller"], row["buyer"],
-            row["price"], row["created_at"], _json(row),
+            row["price"], _datetime(row["created_at"]), _json(row),
         )
         counts["hunting_market_offers"] += 1
 
@@ -343,8 +362,8 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
             """INSERT INTO city_buffs
                (legacy_buff_id, city_id, buff_type, strength, started_at, expires_at, source, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)""",
-            row["id"], city_by_name[row["city"]], row["buff_type"], row["strength"],
-            row["started_at"], row["expires_at"], row.get("source"), _json(row),
+            row["id"], city_by_name[row["city"]], row["buff_type"], _decimal(row["strength"]),
+            _datetime(row["started_at"]), _datetime(row["expires_at"]), row.get("source"), _json(row),
         )
         counts["city_buffs"] += 1
 
@@ -365,7 +384,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                (player_id, name, image_url, food, drink, love, joy, last_updated_at, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)""",
             row["user"], row["name"], row["image"], row["food"], row["drink"],
-            row["love"], row["joy"], row["last_update"], _json(row),
+            row["love"], row["joy"], _datetime(row["last_update"]), _json(row),
         )
         counts["pets"] += 1
 
@@ -375,7 +394,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                (legacy_transaction_id, from_user_id, to_user_id, subject, info, occurred_at, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)""",
             row["id"], row["from"], row["to"], row["subject"], row["info"],
-            row["timestamp"], _json(row),
+            _datetime(row["timestamp"]), _json(row),
         )
         counts["economy_events"] += 1
 
@@ -427,7 +446,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
             """INSERT INTO player_coupons
                (legacy_coupon_id, from_user_id, to_user_id, created_at, code, source_payload)
                VALUES($1,$2,$3,$4,$5,$6::jsonb)""",
-            row["id"], row["from"], row.get("to"), row.get("created_at"),
+            row["id"], row["from"], row.get("to"), _datetime(row.get("created_at")),
             row["code"], _json(row),
         )
         counts["coupons"] += 1
@@ -438,8 +457,8 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                (legacy_reminder_id, player_id, content, internal_id, ends_at,
                 channel_id, starts_at, reminder_type, source_payload)
                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)""",
-            row["id"], row["user"], row["content"], row.get("internal_id"),
-            row["end"], row["channel"], row["start"], row["type"], _json(row),
+            row["id"], row["user"], row["content"], _uuid(row.get("internal_id")),
+            _datetime(row["end"]), row["channel"], _datetime(row["start"]), row["type"], _json(row),
         )
         counts["reminders"] += 1
 
