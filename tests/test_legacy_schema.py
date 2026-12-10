@@ -30,8 +30,13 @@ class LegacySchemaTests(unittest.TestCase):
         self.assertIn("CREATE TABLE IF NOT EXISTS rpg_items", sql)
         self.assertIn("CREATE TABLE IF NOT EXISTS item_market_listings", sql)
         self.assertIn(
-            "legacy_item_id BIGINT NOT NULL REFERENCES rpg_items(legacy_item_id)", sql
+            "legacy_item_id BIGINT REFERENCES rpg_items(legacy_item_id)", sql
         )
+        self.assertIn("legacy_inventory_id BIGINT", sql)
+        self.assertIn("legacy_buff_id BIGINT NOT NULL UNIQUE", sql)
+        self.assertIn("legacy_defense_id INTEGER NOT NULL UNIQUE", sql)
+        self.assertIn("UNIQUE(legacy_item_id, buyer_id)", sql)
+        self.assertIn("code VARCHAR(255) NOT NULL UNIQUE", sql)
 
     def test_transactions_preserve_raw_participants_and_details(self):
         sql = (ROOT / "migrations" / "0002_legacy_domain_schema.sql").read_text(

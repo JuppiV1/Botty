@@ -30,14 +30,14 @@ The hunting-market row is separate: hunt_market.item_id=3, seller 70606215657082
 |---|---|---|
 | profile | players + player_legacy_progression | Preserve Discord ID as players.discord_user_id; retain every original field in source_payload |
 | allitems | rpg_items | Preserve legacy item ID, owner, stats, signatures, original type/name and hand |
-| inventory | player_inventory | Preserve item ID and equipped flag; listed items may not have an inventory row |
-| market | item_market_listings | Preserve listing ID, item ID, price and publication time; seller comes from allitems.owner |
+| inventory | player_inventory | Preserve the inventory row ID and equipped flag; derive owner from allitems; nullable source owners remain nullable; listed items may not have an inventory row |
+| market | item_market_listings | Preserve listing ID, nullable item ID, price and publication time; seller comes from allitems.owner |
 | market_history | item_market_history | Preserve item snapshot and offer reference without inventing relationships |
 | transactions | legacy_economy_events | Preserve from/to/subject/info/timestamp verbatim; do not infer signed amounts or require sender/receiver to be current profiles |
 | guild | rpg_guilds + guild_memberships | Preserve guild identity, leader, bank, wins, limits, badges, channel, upgrade and alliance |
 | city | guild_cities | Source owner is a legacy guild ID |
-| city_buffs | city_buffs | Resolve source city name to guild_cities |
-| defenses | city_defenses | Resolve source city name to guild_cities |
+| city_buffs | city_buffs | Preserve source buff ID; resolve source city name to guild_cities |
+| defenses | city_defenses | Preserve source defense ID; resolve source city name to guild_cities |
 | hunt_profile | hunting_profiles | Preserve hunting XP and win/loss counters |
 | hunt_items | hunting_items | Preserve source item ID, owner, rarity, type, value, god and source monster |
 | hunt_market | hunting_market_listings | Separate from equipment marketplace |
@@ -48,7 +48,7 @@ The hunting-market row is separate: hunt_market.item_id=3, seller 70606215657082
 | chess_players | chess_player_ratings | Preserve rating |
 | chess_matches | chess_matches | Preserve PGN, participants, result and winner |
 | children | player_children | Preserve parent IDs and child attributes |
-| coupon | player_coupons | Preserve issuer, recipient, code and timestamp |
+| coupon | player_coupons | Preserve serial ID and unique code (the source primary key), issuer, recipient and timestamp |
 | reminders | player_reminders | Preserve content, UUID, schedule, channel and type |
 | server | discord_server_settings | Preserve server ID and prefix |
 | user_settings | player_settings | Preserve locale and adventure reminder |
@@ -59,7 +59,7 @@ Every imported source row must also be written to legacy_import_rows with its or
 
 ## Important interpretation rules
 
-- The source schema has 21 declared foreign-key relationships. The destination model keeps important relationships explicit, but the importer must still report unresolved references instead of silently dropping them.
+- The source schema has 21 declared foreign-key relationships and additional uniqueness rules (including one active hunting-market listing per item and one offer per item/buyer). The destination model keeps important relationships explicit, but the importer must still report unresolved references instead of silently dropping them.
 - Legacy transaction from/to IDs do not all match current profiles in the audit. They may represent system accounts or former users. The destination therefore stores them as raw IDs without player foreign keys.
 - The legacy equipment market listing does not have a seller column. For that source table, the seller is derived from the referenced item's owner.
 - Source profile.colour uses a custom PostgreSQL rgba type. Store a textual representation in the normalized column and preserve the original JSON representation in the raw payload.

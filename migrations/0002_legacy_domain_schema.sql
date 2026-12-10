@@ -69,16 +69,22 @@ CREATE TABLE IF NOT EXISTS rpg_items (
 );
 CREATE INDEX IF NOT EXISTS rpg_items_owner_idx ON rpg_items(owner_id);
 
+-- Legacy inventory rows can have no owner when the source item owner is NULL.
+-- Keep the normalized row and its stable source ID rather than dropping it.
 ALTER TABLE player_inventory
+    ALTER COLUMN owner_id DROP NOT NULL,
+    ADD COLUMN IF NOT EXISTS legacy_inventory_id BIGINT,
     ADD COLUMN IF NOT EXISTS legacy_item_id BIGINT REFERENCES rpg_items(legacy_item_id),
     ADD COLUMN IF NOT EXISTS equipped BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS player_inventory_legacy_inventory_uidx
+    ON player_inventory(legacy_inventory_id) WHERE legacy_inventory_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS player_inventory_legacy_item_uidx
     ON player_inventory(legacy_item_id) WHERE legacy_item_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS item_market_listings (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     legacy_listing_id BIGINT NOT NULL UNIQUE,
-    legacy_item_id BIGINT NOT NULL REFERENCES rpg_items(legacy_item_id),
+    legacy_item_id BIGINT REFERENCES rpg_items(legacy_item_id),
     seller_id BIGINT REFERENCES players(discord_user_id) ON DELETE SET NULL,
     price BIGINT NOT NULL CHECK (price >= 0),
     published_at TIMESTAMPTZ,
@@ -120,7 +126,7 @@ CREATE INDEX IF NOT EXISTS hunting_items_owner_idx ON hunting_items(owner_id);
 CREATE TABLE IF NOT EXISTS hunting_market_listings (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     legacy_listing_id BIGINT NOT NULL UNIQUE,
-    legacy_item_id BIGINT NOT NULL REFERENCES hunting_items(legacy_item_id),
+    legacy_item_id BIGINT NOT NULL UNIQUE REFERENCES hunting_items(legacy_item_id),
     seller_id BIGINT NOT NULL REFERENCES players(discord_user_id) ON DELETE CASCADE,
     price BIGINT NOT NULL CHECK (price >= 0),
     published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -135,7 +141,8 @@ CREATE TABLE IF NOT EXISTS hunting_market_offers (
     buyer_id BIGINT NOT NULL REFERENCES players(discord_user_id) ON DELETE CASCADE,
     price BIGINT NOT NULL CHECK (price >= 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    source_payload JSONB NOT NULL DEFAULT '{}'::jsonb
+    source_payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+    UNIQUE(legacy_item_id, buyer_id)
 );
 
 CREATE TABLE IF NOT EXISTS player_pets (
@@ -163,6 +170,7 @@ CREATE TABLE IF NOT EXISTS guild_cities (
 
 CREATE TABLE IF NOT EXISTS city_buffs (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    legacy_buff_id BIGINT NOT NULL UNIQUE,
     city_id BIGINT NOT NULL REFERENCES guild_cities(id) ON DELETE CASCADE,
     buff_type VARCHAR(100) NOT NULL, strength NUMERIC NOT NULL,
     started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -172,6 +180,7 @@ CREATE TABLE IF NOT EXISTS city_buffs (
 
 CREATE TABLE IF NOT EXISTS city_defenses (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    legacy_defense_id INTEGER NOT NULL UNIQUE,
     city_id BIGINT NOT NULL REFERENCES guild_cities(id) ON DELETE CASCADE,
     name VARCHAR(255) NOT NULL, hp INTEGER NOT NULL, defense INTEGER NOT NULL,
     source_payload JSONB NOT NULL DEFAULT '{}'::jsonb
@@ -224,7 +233,7 @@ CREATE TABLE IF NOT EXISTS player_coupons (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     legacy_coupon_id INTEGER NOT NULL UNIQUE,
     from_user_id BIGINT NOT NULL, to_user_id BIGINT,
-    created_at TIMESTAMPTZ, code VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ, code VARCHAR(255) NOT NULL UNIQUE,
     source_payload JSONB NOT NULL DEFAULT '{}'::jsonb
 );
 CREATE TABLE IF NOT EXISTS player_reminders (
