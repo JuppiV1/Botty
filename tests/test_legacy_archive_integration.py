@@ -82,7 +82,7 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                         f'CREATE TABLE public."{table}" ({SOURCE_DDL[table]})'
                     )
                 await source.execute(
-                    "INSERT INTO profile VALUES(706062156570820640, 'Archive Test', 500)"
+                    "INSERT INTO profile VALUES(706062156570820640, 'Archive Test', 500, 120)"
                 )
                 await source.execute("""INSERT INTO allitems VALUES(26, 706062156570820640, 'Dread Howlet', 232, 'Howlet', 88, 0, NULL, NULL, NULL, 'right')""")
                 await source.execute("INSERT INTO market VALUES(1, 26, 400, NOW())")
