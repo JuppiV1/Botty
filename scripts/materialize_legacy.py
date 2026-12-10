@@ -52,6 +52,9 @@ def _group(rows: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
             payload = json.loads(payload)
         if not isinstance(payload, dict):
             raise ValueError(f"Archive payload for {row['source_table']} is not an object.")
+        payload = dict(payload)
+        if row["source_table"] == "children":
+            payload["__archive_source_key"] = row["source_key"]
         grouped[row["source_table"]].append(payload)
     return grouped
 
