@@ -24,8 +24,8 @@ jobs:
     env:
       BOTTYRPG_TEST_DATABASE_URL: postgresql://bottyrpg:test-password@127.0.0.1:5432/bottyrpg_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -35,3 +35,23 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Compile Python files
         run: python -m compileall -q bottyrpg tests scripts
+
+  powershell-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Parse Windows backup-validation script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD "scripts/validate_legacy_backup.ps1"),
+            [ref]$tokens,
+            [ref]$parseErrors
+          ) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | Format-List
+            exit 1
+          }
+          Write-Host "PowerShell validation script parsed successfully."
