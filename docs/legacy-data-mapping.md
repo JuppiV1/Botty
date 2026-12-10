@@ -94,3 +94,14 @@ idempotent by source table and stable source key. This is a preservation layer,
 not yet a gameplay import: it deliberately does not populate normalized player,
 inventory, guild, or market tables. Review the dry-run report and the archive
 counts before implementing and running the separate normalized materializer.
+
+
+## Read-only normalization preflight
+
+After archiving a snapshot, run `scripts/plan_legacy_materialization.py --batch-id ID`.
+The tool reads only the archived payloads in the new database and reports candidate
+normalized row counts, broken source references, and expected exceptions such as an
+active equipment-market item without an inventory link. It performs no writes and
+must report ready before a normalized materializer is designed. Transaction
+participants outside the current profile set are reported as a non-blocking legacy
+condition because the destination stores them as raw IDs.

@@ -65,7 +65,13 @@ This reports the source fingerprint and row counts without writing. Only after r
 python scripts/import_legacy.py --apply
 ```
 
-Do not use --apply against production or an unverified source. This step preserves source rows in legacy_import_rows; it does not convert them into playable characters, inventory, guilds, or balances. A normalized importer and full reconciliation are separate future gates.
+Do not use --apply against production or an unverified source. This step preserves source rows in legacy_import_rows; it does not convert them into playable characters, inventory, guilds, or balances. A read-only normalization preflight is available after archiving a batch:
+
+```powershell
+python scripts/plan_legacy_materialization.py --batch-id 1
+```
+
+Replace 1 with the batch ID printed by the archive importer. This checks expected destination row counts and important source relationships without writing. Any blocking references must be resolved before a normalized importer is built or run. A normalized importer and full reconciliation remain separate future gates.
 
 ## Tests
 
