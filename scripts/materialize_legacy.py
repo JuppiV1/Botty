@@ -283,7 +283,7 @@ async def _insert_all(connection: asyncpg.Connection, tables: dict[str, list[dic
                (legacy_listing_id, legacy_item_id, seller_id, price, published_at, source_payload)
                VALUES($1,$2,$3,$4,$5,$6::jsonb)""",
             row["id"], row.get("item"), item.get("owner") if item else None,
-            row["price"], row.get("published"), _json(row),
+            row["price"], _datetime(row.get("published")), _json(row),
         )
         counts["equipment_market_listings"] += 1
 
