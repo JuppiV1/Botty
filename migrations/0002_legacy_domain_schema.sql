@@ -78,8 +78,8 @@ ALTER TABLE player_inventory
     ADD COLUMN IF NOT EXISTS equipped BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE UNIQUE INDEX IF NOT EXISTS player_inventory_legacy_inventory_uidx
     ON player_inventory(legacy_inventory_id) WHERE legacy_inventory_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS player_inventory_legacy_item_uidx
-    ON player_inventory(legacy_item_id) WHERE legacy_item_id IS NOT NULL;
+-- The source inventory.item column is indexed but not unique; multiple inventory
+-- rows may legally reference the same source item. Only the inventory row ID is unique.
 
 CREATE TABLE IF NOT EXISTS item_market_listings (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

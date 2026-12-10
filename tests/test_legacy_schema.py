@@ -33,6 +33,7 @@ class LegacySchemaTests(unittest.TestCase):
             "legacy_item_id BIGINT REFERENCES rpg_items(legacy_item_id)", sql
         )
         self.assertIn("legacy_inventory_id BIGINT", sql)
+        self.assertNotIn("player_inventory_legacy_item_uidx", sql)
         self.assertIn("legacy_buff_id BIGINT NOT NULL UNIQUE", sql)
         self.assertIn("legacy_defense_id INTEGER NOT NULL UNIQUE", sql)
         self.assertIn("UNIQUE(legacy_item_id, buyer_id)", sql)

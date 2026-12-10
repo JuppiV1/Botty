@@ -125,6 +125,18 @@ class PostgreSQLMigrationTests(unittest.TestCase):
                     ),
                     None,
                 )
+                # Legacy inventory.item has no UNIQUE constraint.
+                await connection.execute(
+                    """INSERT INTO player_inventory
+                       (owner_id, item_key, legacy_inventory_id, legacy_item_id, equipped)
+                       VALUES(NULL, 'legacy-inventory:1000', 1000, 27, FALSE)"""
+                )
+                self.assertEqual(
+                    await connection.fetchval(
+                        "SELECT COUNT(*) FROM player_inventory WHERE legacy_item_id = 27"
+                    ),
+                    2,
+                )
 
                 # The source schema allows only one active hunt listing per item and
                 # one offer per item/buyer. Keep those rules in the destination.
