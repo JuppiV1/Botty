@@ -50,4 +50,29 @@ The expanded migration creates structures for:
 6. Produce a reconciliation report comparing source and destination row counts and economic totals.
 7. Require explicit review of all discrepancies before enabling write access or cutting over.
 
-The current SQL migration only creates destination structures. No legacy rows have been imported by this commit.
+## Normalization gate
+
+`scripts/materialize_legacy.py` is the next stage after a raw archive exists. It reads only the selected archived batch in the BottyRPG database; it never connects to the legacy source.
+
+Run the read-only plan first:
+
+```powershell
+python scripts/plan_legacy_materialization.py --batch-id 1
+python scripts/materialize_legacy.py --batch-id 1
+```
+
+The materializer dry-run verifies all archive table counts, audited references, the required migrations, and that every normalized destination table is empty. It reports what it would do and writes nothing.
+
+Only against a disposable BottyRPG destination restored for migration testing, an explicit apply runs the complete normalization in one PostgreSQL transaction:
+
+```powershell
+python scripts/materialize_legacy.py --batch-id 1 --apply
+```
+
+The transaction inserts players and progression, guilds/memberships, equipment and both markets, inventory, city data, hunting, pets, loot, chess, family rows, coupons, reminders, server/player settings, help requests, bans, and raw economy events. It retains the lossless archive unchanged. It reconciles candidate row counts and then verifies physical destination table counts before recording the completed run. A unique run ledger prevents the same batch being materialized twice. Any failure rolls back the entire normalization.
+
+The materializer refuses to run if any normalized target table already contains rows. It does not merge a legacy snapshot into a live BottyRPG economy. It also refuses invalid profile balances/experience that would violate the new schema rather than silently clamping them. External transaction participants and non-FK historical references remain raw IDs where the destination model intentionally does not require player foreign keys.
+
+**Do not run `--apply` against production or the existing Botty database.** The current integration test uses disposable PostgreSQL databases created and destroyed by CI. Real player-data migration still requires a separate review of the exact archived batch, a fresh backup, and a cutover plan.
+
+The current SQL migrations create destination structures only. No real player rows have been imported by this work.
