@@ -86,6 +86,7 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                 )
                 await source.execute("""INSERT INTO allitems VALUES(26, 706062156570820640, 'Dread Howlet', 232, 'Howlet', 88, 0, NULL, NULL, NULL, 'right')""")
                 await source.execute("INSERT INTO market VALUES(1, 26, 400, NOW())")
+                await source.execute("INSERT INTO children VALUES(NULL, NULL, 'Legacy Child')")
                 await source.execute(
                     "INSERT INTO profile_god_cleanup_backup_20261203 VALUES(706062156570820640, 'Old God')"
                 )
@@ -99,7 +100,7 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                 }
                 with patch.dict(os.environ, env, clear=False):
                     dry = await run(apply=False)
-                    self.assertEqual(dry["total_rows"], 4)
+                    self.assertEqual(dry["total_rows"], 5)
                     self.assertEqual(dry["mode"], "dry_run")
                     self.assertEqual(
                         await destination.fetchval("SELECT COUNT(*) FROM legacy_import_batches"), 0
@@ -112,7 +113,7 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                     preflight = await run_preflight(first["batch_id"])
                     self.assertTrue(preflight["ready_for_normalization"])
                     self.assertFalse(preflight["writes_performed"])
-                    self.assertEqual(preflight["expected_archived_rows"], 4)
+                    self.assertEqual(preflight["expected_archived_rows"], 5)
                     self.assertEqual(
                         preflight["expected_special_cases"]["listed_items_without_inventory"],
                         1,
@@ -141,9 +142,15 @@ class LegacyArchiveIntegrationTests(unittest.TestCase):
                     self.assertEqual(
                         await destination.fetchval("SELECT COUNT(*) FROM legacy_materialization_runs"), 1
                     )
+                    self.assertEqual(
+                        await destination.fetchval(
+                            "SELECT COUNT(*) FROM player_children WHERE legacy_child_key IS NOT NULL"
+                        ),
+                        1,
+                    )
                     with self.assertRaises(ValueError):
                         await run_materializer(first["batch_id"], apply=True)
-                    self.assertEqual(first["archived_rows"], 4)
+                    self.assertEqual(first["archived_rows"], 5)
                     self.assertEqual(first["batch_id"], second["batch_id"])
                     self.assertEqual(
                         await destination.fetchval("SELECT COUNT(*) FROM legacy_import_rows"), 4
