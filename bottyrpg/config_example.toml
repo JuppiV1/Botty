@@ -1,6 +1,6 @@
 [bot]
 version = "4.11.1"
-token = "my cool bot token"
+token = ""
 initial_extensions = [
     "bottyrpg.cogs.locale",
     "bottyrpg.cogs.owner",
@@ -43,19 +43,17 @@ global_cooldown = 3
 donator_cooldown = 2
 
 [external]
-patreon_token = "my secret patreon token"
-okapi_token = "my secret okapi token"
+patreon_token = ""
+okapi_token = ""
 # BottyRPG local image storage. No public domain is configured yet.
 media_base_url = ""  # PLACEHOLDER: configure a public BottyRPG image hostname later
 media_fallback = ""  # external image hosts intentionally disabled
 media_host = "0.0.0.0"
 media_port = 8099
 media_internal_url = "http://host.docker.internal:8099"
-traviapi = "just a secret"
+traviapi = ""
 base_url = ""  # PLACEHOLDER: set your BottyRPG website URL when available
 okapi_url = "http://localhost:3000"  # local Okapi service from docker-compose.yml
-proxy_url = "http://my.proxy"
-proxy_auth = "proxy-auth-key"
 
 [[external.donator_roles]]
 id = 1234
@@ -73,11 +71,11 @@ redis_database = 0
 redis_shard_announce_channel = "guild_channel"
 
 [statistics]
-topggtoken = "topggtoken"
-dbltoken = "dbltoken"
-bfdtoken = "bfdtoken"
+topggtoken = ""
+dbltoken = ""
+bfdtoken = ""
 join_channel = 1234567890
-sentry_url = "https://whatever.sentry.url"
+sentry_url = ""
 
 [launcher]
 additional_shards = 4
