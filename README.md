@@ -83,9 +83,9 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | btokens | Show last-request token usage | owner |
 | bclean [amount] | Delete messages | administrator or owner |
 | babout | Show Botty info | everyone |
-| bshutdown | Shut down | owner |
+| bshutdown | Shut down | owner |\n| bcd | Show your active personal and AI cooldowns | everyone |\n| bresetcd | Reset all personal, guild, alliance, and AI cooldowns | owner |\n| braidspawn <name> <hp> [signup_minutes] | Spawn a cooperative raid boss (button signup; default 5 minutes) | owner |\n| braidmedals | Check your raid medal balance | everyone |\n| braidshop | Browse the raid medal shop | everyone |\n| braidbuy <time/luck/money> [amount] | Buy boosters with raid medals | everyone |
 
-Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes.
+Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community raids let players join a shared boss through its signup button; participants earn persistent raid medals after the boss is defeated and can spend them on boosters in the raid shop.
 
 ## Troubleshooting
 
