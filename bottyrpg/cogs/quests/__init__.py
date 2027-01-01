@@ -86,7 +86,7 @@ class Quests(commands.Cog, name="Quests"):
             f"Complete **{count}** successful adventure(s) at difficulty **{difficulty}+** "
             f"(character level **{required_level}+**).\nProgress: **0/{count}**\n"
             f"Reward: **{gold:,} gold** and **{xp:,} XP**\n"
-            f"Rank encounter rate: **{RANK_DATA[rank][1]:g}%** before level eligibility adjustment."
+            f"Base rank weight: **{RANK_DATA[rank][1]:g}%**. Higher ranks unlock as your level rises."
         )
 
     @commands.hybrid_command(name="quests", description="View your active personal quests.")
@@ -131,6 +131,7 @@ class Quests(commands.Cog, name="Quests"):
                     WHERE user_id=$1 AND status='active' AND min_difficulty <= $2
                     ORDER BY id FOR UPDATE;
                 """, user_id, difficulty)
+                completed_quests = []
                 for quest in rows:
                     progress = quest["progress"] + 1
                     if progress >= quest["target_count"]:
@@ -140,13 +141,15 @@ class Quests(commands.Cog, name="Quests"):
                             WHERE id=$1 AND status='active' RETURNING id;
                         """, quest["id"], progress)
                         if completed:
+                            completed_quests.append((quest["id"], quest["reward_gold"], quest["reward_xp"]))
                             await conn.execute(
                                 'UPDATE profile SET money=money+$1, xp=xp+$2 WHERE "user"=$3;',
                                 quest["reward_gold"], quest["reward_xp"], user_id)
                     else:
                         await conn.execute(
                             "UPDATE botty_player_quests SET progress=$2 WHERE id=$1 AND status='active';",
-                            quest["id"], progress)
+                            quest["id"], progress
+                return completed_quests
 
 
 async def setup(bot):
