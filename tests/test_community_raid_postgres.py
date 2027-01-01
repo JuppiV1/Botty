@@ -32,6 +32,10 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                     "botty_raid_medals",
                     "botty_raid_history",
                     "botty_raid_participants",
+                    "botty_trials",
+                    "botty_trial_participants",
+                    "botty_trial_stamina",
+                    "botty_trial_spawn_cooldowns",
                 } <= {row["tablename"] for row in tables}
                 status_column = await conn.fetchval(
                     "SELECT 1 FROM information_schema.columns "
