@@ -68,8 +68,8 @@ def make_trial_embed(
     stamina_note: str | None = None,
 ) -> discord.Embed:
     visibility = "Public" if trial["is_public"] else "Private"
-    started = trial.get("started_at") is not None
-    expires = trial.get("expires_at")
+    started = trial["started_at"] is not None
+    expires = trial["expires_at"]
     expiry_text = f"<t:{int(expires.timestamp())}:R>" if expires else "in 2 hours"
     roster_text = ", ".join(roster or []) or "No players have joined yet."
     embed = discord.Embed(
@@ -253,7 +253,7 @@ class CommunityRaids(commands.Cog):
             roster = await self._participant_roster(code)
             await message.edit(
                 embed=make_trial_embed(trial, count, roster),
-                view=TrialView(self, code, trial["is_public"], trial.get("started_at") is not None),
+                view=TrialView(self, code, trial["is_public"], trial["started_at"] is not None),
             )
         except discord.HTTPException:
             return
@@ -271,7 +271,7 @@ class CommunityRaids(commands.Cog):
         async with self.bot.pool.acquire() as conn:
             async with conn.transaction():
                 locked = await conn.fetchrow(
-                    "SELECT * FROM botty_trials WHERE code=$1 AND status='active' FOR UPDATE;", code
+                    "SELECT * FROM botty_trials WHERE code=$1 AND status='active' AND expires_at > NOW() FOR UPDATE;", code
                 )
                 if not locked:
                     return False, "That Trial has ended."
@@ -490,7 +490,7 @@ class CommunityRaids(commands.Cog):
             "SELECT code, boss_name, boss_level, current_hp, max_hp, "
             "(SELECT count(*) FROM botty_trial_participants p WHERE p.trial_code=t.code) AS players, "
             "max_players FROM botty_trials t WHERE status='active' AND is_public=TRUE "
-            "AND guild_id=$1 ORDER BY created_at DESC LIMIT 20;",
+            "AND guild_id=$1 AND expires_at > NOW() ORDER BY created_at DESC LIMIT 20;",
             ctx.guild.id if ctx.guild else 0,
         )
         if not rows:
