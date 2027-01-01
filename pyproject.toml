@@ -3,27 +3,18 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bottyrpg"
+name = "botty"
 version = "0.1.0"
-description = "An independently implemented Discord RPG bot."
-requires-python = ">=3.11"
-dependencies = [
-  "discord.py>=2.4,<3",
-  "asyncpg>=0.29,<1",
-  "redis[hiredis]>=5,<7",
-  "python-dotenv>=1,<2",
-]
+description = "Discord bot with integrated RPG and local Ollama chat."
+requires-python = ">=3.12"
+dependencies = ["discord.py>=2.4,<3", "aiohttp[speedups]>=3.9,<4", "asyncpg>=0.29,<1", "redis[hiredis]>=5,<7", "python-dotenv>=1,<2", "orjson>=3.9,<4", "psutil>=5.9,<7", "lru_dict>=1,<2", "distro>=1.9,<2", "humanize>=4,<6", "dateparser>=1.2,<2", "sentry-sdk>=2,<3", "jishaku>=2.5,<3"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<9", "pytest-asyncio>=0.23,<2", "ruff>=0.6,<1"]
-
-[tool.setuptools.packages.find]
-include = ["bottyrpg*"]
+dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
