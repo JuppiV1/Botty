@@ -260,7 +260,7 @@ async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
         "model": OLLAMA_MODEL,
         "messages": messages,
         "stream": False,
-        "think": False,
+        "think": current_thinking_level != "off",
         "keep_alive": "24h",
         "options": {
             "temperature": 0.8 if mode == "chat" else 0.3,
