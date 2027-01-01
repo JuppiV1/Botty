@@ -452,7 +452,7 @@ async def mode_command(ctx: commands.Context, mode: str = None):
     await ctx.send(f"Botty is now in **{MODES[mode]['label']}** mode for everyone.")
 
 
-@bot.hybrid_command(name="reset", description="Clear global conversation memory (Admin/Owner only).")
+@bot.hybrid_command(name="reset", description="Clear global conversation memory (Owner only).")
 @commands.is_owner()
 async def reset_memory(ctx: commands.Context):
     user_memory.clear()
@@ -470,7 +470,7 @@ async def tokens_command(ctx: commands.Context):
     await ctx.send(embed=embed, ephemeral=True)
 
 
-@bot.hybrid_command(name="thinking", description="Set model thinking/reasoning depth (Admin/Owner only).")
+@bot.hybrid_command(name="thinking", description="Set model thinking/reasoning depth (Owner only).")
 @app_commands.describe(level="Choose reasoning depth")
 @app_commands.choices(level=[
     app_commands.Choice(name="Off (Fastest)", value="off"),
@@ -505,7 +505,7 @@ async def hotfix_command(ctx: commands.Context):
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-@bot.hybrid_command(name="ai", aliases=["aitoggle"], description="Turn Botty's AI replies on/off (Admin/Owner only).")
+@bot.hybrid_command(name="ai", aliases=["aitoggle"], description="Turn Botty's AI replies on/off (Owner only).")
 @app_commands.describe(state="on, off, or leave empty to toggle")
 @commands.is_owner()
 async def ai_command(ctx: commands.Context, state: str = None):
