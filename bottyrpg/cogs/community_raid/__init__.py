@@ -107,6 +107,22 @@ class CommunityRaids(commands.Cog):
                     user_id BIGINT PRIMARY KEY,
                     medals BIGINT NOT NULL DEFAULT 0 CHECK (medals >= 0)
                 );
+                CREATE TABLE IF NOT EXISTS botty_raid_history (
+                    id BIGSERIAL PRIMARY KEY,
+                    guild_id BIGINT NOT NULL,
+                    channel_id BIGINT NOT NULL,
+                    boss_name TEXT NOT NULL,
+                    max_hp BIGINT NOT NULL,
+                    won BOOLEAN NOT NULL DEFAULT FALSE,
+                    status TEXT NOT NULL DEFAULT 'unknown',
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS botty_raid_participants (
+                    raid_id BIGINT NOT NULL REFERENCES botty_raid_history(id) ON DELETE CASCADE,
+                    user_id BIGINT NOT NULL,
+                    damage BIGINT NOT NULL DEFAULT 0,
+                    PRIMARY KEY (raid_id, user_id)
+                );
                 CREATE TABLE IF NOT EXISTS botty_trials (
                     code VARCHAR(12) PRIMARY KEY,
                     guild_id BIGINT NOT NULL,
@@ -348,11 +364,19 @@ class CommunityRaids(commands.Cog):
         async with self.bot.pool.acquire() as conn:
             async with conn.transaction():
                 cooldown = await conn.fetchrow(
-                    "SELECT next_spawn_at FROM botty_trial_spawn_cooldowns WHERE user_id=$1 FOR UPDATE;",
-                    ctx.author.id,
+                    "INSERT INTO botty_trial_spawn_cooldowns (user_id, next_spawn_at) "
+                    "VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE "
+                    "SET next_spawn_at=EXCLUDED.next_spawn_at "
+                    "WHERE botty_trial_spawn_cooldowns.next_spawn_at <= $3 "
+                    "RETURNING next_spawn_at;",
+                    ctx.author.id, now + timedelta(seconds=SPAWN_COOLDOWN_SECONDS), now,
                 )
-                if cooldown and cooldown["next_spawn_at"] > now:
-                    seconds = int((cooldown["next_spawn_at"] - now).total_seconds())
+                if cooldown is None:
+                    next_spawn = await conn.fetchval(
+                        "SELECT next_spawn_at FROM botty_trial_spawn_cooldowns WHERE user_id=$1;",
+                        ctx.author.id,
+                    )
+                    seconds = int((next_spawn - now).total_seconds())
                     return await ctx.send(f"You can spawn another Trial in about {max(1, (seconds+59)//60)} minute(s).")
                 level = random.randint(BOSS_LEVEL_MIN, BOSS_LEVEL_MAX)
                 boss = random.choice(BOSS_NAMES)
@@ -363,11 +387,6 @@ class CommunityRaids(commands.Cog):
                     "VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8);",
                     code, ctx.guild.id if ctx.guild else 0, ctx.channel.id, ctx.author.id,
                     boss, level, hp, capacity,
-                )
-                await conn.execute(
-                    "INSERT INTO botty_trial_spawn_cooldowns (user_id, next_spawn_at) VALUES ($1, $2) "
-                    "ON CONFLICT (user_id) DO UPDATE SET next_spawn_at=EXCLUDED.next_spawn_at;",
-                    ctx.author.id, now + timedelta(seconds=SPAWN_COOLDOWN_SECONDS),
                 )
         trial = await self._trial(code)
         view = TrialView(self, code)
