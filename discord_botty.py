@@ -692,6 +692,19 @@ async def cooldown_status(ctx: commands.Context):
                     entries.append((command_name, int(ttl)))
             if int(cursor) == 0:
                 break
+        # Also include in-process discord.py cooldown buckets, where available.
+        for command in bot.walk_commands():
+            buckets = getattr(command, "_buckets", None)
+            cache = getattr(buckets, "_cache", None)
+            if not cache:
+                continue
+            bucket = cache.get(ctx.author.id)
+            if bucket is None:
+                bucket = cache.get(str(ctx.author.id))
+            if bucket is not None:
+                retry_after = bucket.get_retry_after()
+                if retry_after > 0:
+                    entries.append((command.qualified_name, int(retry_after + 0.999)))
     ai_remaining = AI_USER_COOLDOWN_SECONDS - (time.monotonic() - ai_request_times.get(ctx.author.id, 0.0))
     if 0 < ai_remaining < AI_USER_COOLDOWN_SECONDS:
         entries.append(("AI chat", int(ai_remaining + 0.999)))
