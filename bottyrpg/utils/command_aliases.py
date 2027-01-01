@@ -13,7 +13,7 @@ def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
     ``command_names`` should be the keys from ``Bot.all_commands`` (which includes
     registered aliases). Unknown commands and normal chat are returned unchanged.
     """
-    if not prefix or not content.startswith(prefix):
+    if not prefix or not content[: len(prefix)].casefold() == prefix.casefold():
         return content
 
     body = content[len(prefix):]
