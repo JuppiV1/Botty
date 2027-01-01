@@ -24,3 +24,38 @@ def test_split_message_preserves_code_fences():
     chunks = split_message(fence + "python\n" + "print('botty')\n" * 80 + fence, limit=100)
     assert len(chunks) > 1
     assert all(len(chunk) <= 100 and chunk.count(fence) % 2 == 0 for chunk in chunks)
+
+
+def test_build_rpg_roast_context_includes_profile_and_equipment():
+    from botty_helpers import build_rpg_roast_context
+
+    profile = {
+        "xp": 4200,
+        "money": 150,
+        "pvpwins": 3,
+        "deaths": 8,
+        "completed": 2,
+        "class": ["Warrior", "Mage"],
+        "race": "Dwarf",
+        "god": "Ares",
+    }
+    items = [{"name": "Rusty Sword", "damage": 12, "armor": 0}]
+
+    result = build_rpg_roast_context(profile, items)
+
+    assert "XP: 4200" in result
+    assert "PvP wins: 3" in result
+    assert "Race: Dwarf" in result
+    assert "Class: Warrior, Mage" in result
+    assert "Rusty Sword (damage 12, armor 0)" in result
+
+
+def test_build_rpg_roast_context_handles_missing_equipment_and_null_values():
+    from botty_helpers import build_rpg_roast_context
+
+    result = build_rpg_roast_context({"xp": None, "class": None, "race": None}, [])
+
+    assert "XP: 0" in result
+    assert "Class: No Class" in result
+    assert "Race: unknown" in result
+    assert "Equipped items: None" in result
