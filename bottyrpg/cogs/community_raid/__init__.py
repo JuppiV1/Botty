@@ -223,7 +223,7 @@ class CommunityRaids(commands.Cog):
             title = f"🏆 Trial Cleared: {boss_name}" if won else f"💀 Trial Failed: {boss_name}"
             summary = (
                 f"The party defeated the boss in **{rounds_used}/{MAX_ROUNDS} rounds**. "
-                "Raid medals have been awarded based on damage."
+                "Trial medals have been awarded based on damage."
                 if won else
                 f"The boss survived **{MAX_ROUNDS} rounds** with **{remaining:,} HP** left. "
                 "No victory medals were awarded."
@@ -234,7 +234,7 @@ class CommunityRaids(commands.Cog):
                 value="\n".join(
                     f"<@{uid}> — **{damage:,}** damage" +
                     (f" · **{max(1, min(100, 5 + damage // 500))}** medals" if won else "")
-                    for uid, damage in sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:20]
+                    for uid, damage in sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:15]
                 ) or "No contributions recorded.",
                 inline=False,
             )
