@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
+from types import SimpleNamespace
 
 pytest.importorskip("discord")
 
@@ -70,16 +71,26 @@ class FakePool:
     async def fetch(self, query, *args):
         return [{"user_id": uid} for uid in self.participants]
 
+    async def execute(self, query, *args):
+        self.conn.executed.append((query, args))
+        return "UPDATE 1"
+
     @asynccontextmanager
     async def acquire(self):
         yield self.conn
 
 
 class FakeMessage:
-    def __init__(self):
+    def __init__(self, fail_first_edit=False):
         self.edits = []
+        self.fail_first_edit = fail_first_edit
 
     async def edit(self, **kwargs):
+        if self.fail_first_edit:
+            self.fail_first_edit = False
+            raise __import__('discord').HTTPException(
+                SimpleNamespace(status=500, reason='test failure'), 'edit failed'
+            )
         self.edits.append(kwargs)
 
 
@@ -138,6 +149,32 @@ def test_full_trial_battle_awards_only_on_victory(monkeypatch, boss_hp, expected
             if "UPDATE botty_raid_history SET won" in entry[0]
         ]
         assert history_update and history_update[0][1][0] is expected_win
+        assert cog.active_trial_id is None
+
+    asyncio.run(scenario())
+
+
+def test_trial_keeps_battling_after_round_message_edit_http_error(monkeypatch):
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", no_sleep)
+
+    async def scenario():
+        pool = FakePool([101])
+        cog = CommunityRaids(type("BotStub", (), {"pool": pool})())
+        cog.active_trial_id = 77
+        cog.signup_open = True
+
+        async def fake_stats(_user_id):
+            return (10, 10.0, 5.0)
+
+        cog._load_combat_stats = fake_stats
+        message = FakeMessage(fail_first_edit=True)
+        await cog._run_trial(FakeContext(), 77, "Test Wyrm", 100, 1, FakeView(), message)
+        assert message.edits
+        assert message.edits[-1]["embed"].title.startswith("🏆")
+        assert any("INSERT INTO botty_raid_medals" in query for query, _ in pool.conn.executed)
         assert cog.active_trial_id is None
 
     asyncio.run(scenario())
