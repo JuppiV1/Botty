@@ -22,6 +22,8 @@ DEFAULT_MAX_PLAYERS = 10
 MAX_CUSTOM_PLAYERS = 100
 BOSS_LEVEL_MIN = 1
 BOSS_LEVEL_MAX = 30
+BOSS_HP_PER_LEVEL_MIN = 800
+BOSS_HP_PER_LEVEL_MAX = 900
 BOSS_NAMES = ("Ashen Wyrm", "Void Colossus", "Elder Hydra", "Dread Titan", "Abyssal Drake", "Frostbound Behemoth")
 
 
@@ -32,6 +34,12 @@ def calculate_player_damage(
     base = 50 + max(0, attack) * 25 + max(0, defense) * 3 + max(0, level) * 2
     trial_multiplier = max(0.0, raid_multiplier) / 2
     return max(1, int(base * trial_multiplier * rng.uniform(0.9, 1.1)))
+
+
+def calculate_boss_hp(level: int, rng=random) -> int:
+    """Scale boss HP to the two-hour stamina budget: 800–900 HP per boss level."""
+    per_level = rng.randint(BOSS_HP_PER_LEVEL_MIN, BOSS_HP_PER_LEVEL_MAX)
+    return max(1, level) * per_level
 
 
 def resolve_trial_round(hp: int, damage_by_player: dict[int, int]) -> int:
@@ -505,7 +513,7 @@ class CommunityRaids(commands.Cog):
                     return await ctx.send(f"You can spawn another Trial in about {max(1, (seconds+59)//60)} minute(s).")
                 level = random.randint(BOSS_LEVEL_MIN, BOSS_LEVEL_MAX)
                 boss = random.choice(BOSS_NAMES)
-                hp = level * random.randint(8_000, 12_000)
+                hp = calculate_boss_hp(level)
                 code = secrets.token_hex(4).upper()
                 await conn.execute(
                     "INSERT INTO botty_trials (code, guild_id, channel_id, creator_id, boss_name, boss_level, max_hp, current_hp, max_players) "
@@ -657,18 +665,25 @@ class CommunityRaids(commands.Cog):
 
     @commands.command(name="trialstamina", aliases=["tm"], help="Show your Trial stamina.")
     async def trial_stamina(self, ctx):
-        row = await self.bot.pool.fetchrow(
-            "SELECT stamina, updated_at FROM botty_trial_stamina WHERE user_id=$1;", ctx.author.id
-        )
-        now = datetime.now(timezone.utc)
-        if row is None:
-            stamina, updated = MAX_STAMINA, now
-        else:
-            stamina, updated = stamina_after_regen(row["stamina"], row["updated_at"], now)
-            await self.bot.pool.execute(
-                "UPDATE botty_trial_stamina SET stamina=$1, updated_at=$2 WHERE user_id=$3;",
-                stamina, updated, ctx.author.id,
-            )
+        # Use the same per-user row lock as attacks. A read-then-write outside a
+        # transaction could overwrite an attack's stamina decrement with stale data.
+        async with self.bot.pool.acquire() as conn:
+            async with conn.transaction():
+                await conn.execute(
+                    "INSERT INTO botty_trial_stamina (user_id, stamina) VALUES ($1, $2) "
+                    "ON CONFLICT (user_id) DO NOTHING;",
+                    ctx.author.id, MAX_STAMINA,
+                )
+                row = await conn.fetchrow(
+                    "SELECT stamina, updated_at FROM botty_trial_stamina WHERE user_id=$1 FOR UPDATE;",
+                    ctx.author.id,
+                )
+                now = datetime.now(timezone.utc)
+                stamina, updated = stamina_after_regen(row["stamina"], row["updated_at"], now)
+                await conn.execute(
+                    "UPDATE botty_trial_stamina SET stamina=$1, updated_at=$2 WHERE user_id=$3;",
+                    stamina, updated, ctx.author.id,
+                )
         next_in = 0 if stamina == MAX_STAMINA else max(0, STAMINA_REGEN_SECONDS - int((now-updated).total_seconds()))
         await ctx.send(f"⚡ Trial stamina: **{stamina}/{MAX_STAMINA}**. "
                        + ("Fully charged." if stamina == MAX_STAMINA else f"Next stamina in **{max(1, (next_in+59)//60)} minute(s)**."))
