@@ -83,9 +83,15 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | btokens | Show last-request token usage | owner |
 | bclean [amount] | Delete messages | administrator or owner |
 | babout | Show Botty info | everyone |
-| bshutdown | Shut down | owner |\n| bcd | Show your active personal and AI cooldowns | everyone |\n| bresetcd | Reset all personal, guild, alliance, and AI cooldowns | owner |\n| braidspawn <name> <hp> [signup_minutes] | Spawn a cooperative raid boss (button signup; default 5 minutes) | owner |\n| braidmedals | Check your raid medal balance | everyone |\n| braidshop | Browse the raid medal shop | everyone |\n| braidbuy <time/luck/money> [amount] | Buy boosters with raid medals | everyone |
+| bshutdown | Shut down | owner |
+| bcd | Show your active personal and AI cooldowns | everyone |
+| bresetcd [@member] | Reset one player's personal cooldowns (defaults to yourself) | owner |
+| btrialspawn <name> <hp> [signup_minutes] | Open a cooperative Trial with a fixed signup window | owner |
+| btrialmedals | Check your Trial medal balance | everyone |
+| btrialshop | Browse the Trial medal shop | everyone |
+| btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone | Buy boosters with raid medals | everyone |
 
-Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community raids let players join a shared boss through its signup button; participants earn persistent raid medals after the boss is defeated and can spend them on boosters in the raid shop.
+Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community Trials let players join a shared boss through a timed signup button. Each Trial has at most 20 rounds, updates one battle message, and awards persistent Trial medals only on victory; medals can be spent on boosters in the Trial shop.
 
 ## Troubleshooting
 
