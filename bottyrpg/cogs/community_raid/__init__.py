@@ -206,10 +206,33 @@ class CommunityRaids(commands.Cog):
     @tasks.loop(seconds=60)
     async def trial_maintenance(self):
         """Expire two-hour Trials and publish empty waiting lobbies with under 45 minutes left."""
+        expired = await self.bot.pool.fetch(
+            "SELECT code, channel_id, message_id, boss_name FROM botty_trials "
+            "WHERE status='active' AND expires_at <= NOW();"
+        )
         await self.bot.pool.execute(
             "UPDATE botty_trials SET status='expired', ended_at=NOW() "
             "WHERE status='active' AND expires_at <= NOW();"
         )
+        for trial in expired:
+            if not trial["message_id"]:
+                continue
+            channel = self.bot.get_channel(trial["channel_id"])
+            if channel is None:
+                try:
+                    channel = await self.bot.fetch_channel(trial["channel_id"])
+                except discord.HTTPException:
+                    continue
+            try:
+                message = await channel.fetch_message(trial["message_id"])
+                embed = discord.Embed(
+                    title=f"⌛ Trial Expired — {trial['boss_name']}",
+                    description=f"Trial `{trial['code']}` expired after two hours.",
+                    colour=discord.Colour.dark_grey(),
+                )
+                await message.edit(embed=embed, view=None)
+            except discord.HTTPException:
+                continue
         rows = await self.bot.pool.fetch(
             "UPDATE botty_trials t SET is_public=TRUE, auto_public_done=TRUE "
             "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
