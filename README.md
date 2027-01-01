@@ -87,7 +87,8 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | bcd | Show active personal and AI cooldowns (adventure timers: btimers) | everyone |
 | bresetcd [@member] | Reset one player's personal cooldowns (defaults to yourself) | owner |
 | btrialspawn [max_players] | Spawn a random-level persistent Trial (2-hour personal cooldown; default 10 players; only owner can override cap) | everyone |
-| btrialjoin <id> | Join a Trial by ID | everyone |\n| btrials | List active public Trials | everyone |\n| btrialprivate <id> / btrialpublic <id> | Change your Trial visibility | creator or owner |\n| btrialattack <id> | Spend 1 stamina to attack a joined Trial boss | participant |\n| btrialstatus <id> | View Trial boss and lobby status | everyone (public) or joined/creator (private) |\n| btrialstamina | Check Trial stamina (5 max; +1 every 10 minutes) | everyone |\n| btrialmedals | Check your Trial medal balance | everyone |
+| btrialjoin <id> | Join a Trial by ID | everyone |
+| btrials | List active public Trials | everyone |\n| btrialprivate <id> / btrialpublic <id> | Change your Trial visibility | creator or owner |\n| btrialattack <id> | Spend 1 stamina to attack a joined Trial boss | participant |\n| btrialstatus <id> | View Trial boss and lobby status | everyone (public) or joined/creator (private) |\n| btrialstamina | Check Trial stamina (5 max; +1 every 10 minutes) | everyone |\n| btrialmedals | Check your Trial medal balance | everyone |
 | btrialshop | Browse the Trial medal shop | everyone |
 | btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone |
 
