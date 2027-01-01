@@ -343,6 +343,8 @@ async def on_message(message):
 
     try:
         await bot.process_commands(message)
+        if (await bot.get_context(message)).valid:
+            return
 
         # AI muted: never answer unknown commands, mentions or chat-mode messages
         if not ai_enabled:
