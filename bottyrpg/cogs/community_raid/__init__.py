@@ -103,13 +103,13 @@ class CommunityRaids(commands.Cog):
                     PRIMARY KEY (raid_id, user_id)
                 );
             """)
-            await conn.execute(\"\"\"
+            await conn.execute("""
                 ALTER TABLE botty_raid_history
                 ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'unknown';
                 UPDATE botty_raid_history SET status='won' WHERE won=TRUE AND status='unknown';
                 UPDATE botty_raid_history SET status='interrupted'
                 WHERE status IN ('signup', 'battle');
-            \"\"\")
+            """)
 
     async def cog_unload(self):
         if self.trial_task and not self.trial_task.done():
