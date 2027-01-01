@@ -18,6 +18,11 @@ def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
     if not prefix or not content[: len(prefix)].casefold() == prefix.casefold():
         return content
 
+
+async def is_command_message(bot, message) -> bool:
+    """Return whether the message resolves to a registered prefix command."""
+    return (await bot.get_context(message)).valid
+
     body = content[len(prefix):]
     words = list(re.finditer(r"\\S+", body))
     if not words:
