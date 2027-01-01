@@ -39,7 +39,7 @@ def test_build_rpg_roast_context_includes_profile_and_equipment():
         "race": "Dwarf",
         "god": "Ares",
     }
-    items = [{"name": "Rusty Sword", "damage": 12, "armor": 0}]
+    items = [{"damage": 12, "armor": 0}, {"damage": 3, "armor": 4}]
 
     result = build_rpg_roast_context(profile, items)
 
@@ -47,7 +47,9 @@ def test_build_rpg_roast_context_includes_profile_and_equipment():
     assert "PvP wins: 3" in result
     assert "Race: Dwarf" in result
     assert "Class: Warrior, Mage" in result
-    assert "Rusty Sword (damage 12, armor 0)" in result
+    assert "Equipped item count: 2" in result
+    assert "Total equipped damage: 15" in result
+    assert "Total equipped armor: 4" in result
 
 
 def test_build_rpg_roast_context_handles_missing_equipment_and_null_values():
