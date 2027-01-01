@@ -49,6 +49,8 @@ Never commit .env or share tokens/passwords.
 
 Change OLLAMA_URL or OLLAMA_MODEL in .env if needed.
 
+The owner-only `bthinking` command controls reply length and help-mode reasoning. `off` and `low` both disable Ollama thinking: `off` adds a direct-response instruction and shortens the output budget, while `low` uses the normal prompt and budget. `high` enables Ollama thinking only in `help` mode and increases that mode's output budget by 2.5×; it does not enable thinking or increase the chat-mode budget.
+
 ## RPG configuration and database
 
 On first RPG startup, Botty copies bottyrpg/config_example.toml to bottyrpg/config.toml and stops so you can edit it. Set the database password and replace placeholder Discord IDs. The local config is ignored by Git because it can contain credentials.
@@ -72,7 +74,7 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | bmode chat / bmode help | Change global AI mode | owner |
 | bai on / bai off | Toggle AI replies | owner |
 | bstatus | Show bot status | everyone |
-| bthinking off/low/high | Set reasoning depth | owner |
+| bthinking off/low/high | Set reply style and help-mode thinking | owner |
 | breset | Clear conversation history | owner |
 | btokens | Show last-request token usage | owner |
 | bclean [amount] | Delete messages | administrator or owner |
