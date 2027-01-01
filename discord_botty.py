@@ -250,9 +250,11 @@ async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
 
     messages.append({"role": "user", "content": f"{user_name}: {question}"})
 
+    use_thinking = current_thinking_level == "high" and mode == "help"
+
     num_predict_val = MODES[mode]["num_predict"]
-    if current_thinking_level == "high":
-        num_predict_val = int(num_predict_val * 2.5) if mode == "help" else 1000
+    if use_thinking:
+        num_predict_val = int(num_predict_val * 2.5)
     elif current_thinking_level == "off":
         num_predict_val = int(num_predict_val * 0.7) if mode == "help" else 100
 
@@ -260,7 +262,7 @@ async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
         "model": OLLAMA_MODEL,
         "messages": messages,
         "stream": False,
-        "think": current_thinking_level != "off",
+        "think": use_thinking,
         "keep_alive": "24h",
         "options": {
             "temperature": 0.8 if mode == "chat" else 0.3,
@@ -470,8 +472,8 @@ async def tokens_command(ctx: commands.Context):
     await ctx.send(embed=embed, ephemeral=True)
 
 
-@bot.hybrid_command(name="thinking", description="Set model thinking/reasoning depth (Owner only).")
-@app_commands.describe(level="Choose reasoning depth")
+@bot.hybrid_command(name="thinking", description="Set reply length; high enables thinking in help mode only (Owner only).")
+@app_commands.describe(level="Off = shorter direct replies; low = normal replies; high = thinking in help mode only")
 @app_commands.choices(level=[
     app_commands.Choice(name="Off (Fastest)", value="off"),
     app_commands.Choice(name="Low (Balanced)", value="low"),
