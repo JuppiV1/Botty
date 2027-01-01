@@ -197,6 +197,7 @@ class CommunityRaids(commands.Cog):
             return
 
     async def _join(self, user, code: str):
+        code = code.upper()
         trial = await self._trial(code)
         if not trial:
             return False, "That Trial does not exist or has ended."
@@ -255,6 +256,7 @@ class CommunityRaids(commands.Cog):
         return level, float(attack), float(defense), raid_multiplier
 
     async def _attack(self, user, code: str):
+        code = code.upper()
         trial = await self._trial(code)
         if not trial:
             return False, "That Trial does not exist or has ended.", None
