@@ -58,6 +58,10 @@ class FakeConn:
         self.executed.append((query, args))
         return "UPDATE 1"
 
+    async def fetchval(self, query, *args):
+        self.executed.append((query, args))
+        return 88
+
     @asynccontextmanager
     async def transaction(self):
         yield
@@ -176,5 +180,30 @@ def test_trial_keeps_battling_after_round_message_edit_http_error(monkeypatch):
         assert message.edits[-1]["embed"].title.startswith("🏆")
         assert any("INSERT INTO botty_raid_medals" in query for query, _ in pool.conn.executed)
         assert cog.active_trial_id is None
+
+    asyncio.run(scenario())
+
+
+def test_failed_trial_spawn_send_releases_active_state():
+    class FailingSpawnContext:
+        guild = type("Guild", (), {"id": 1})()
+        channel = type("Channel", (), {"id": 2})()
+
+        async def send(self, **kwargs):
+            raise RuntimeError("Discord send failed")
+
+    async def scenario():
+        pool = FakePool([])
+        cog = CommunityRaids(type("BotStub", (), {"pool": pool})())
+        with pytest.raises(RuntimeError, match="Discord send failed"):
+            await CommunityRaids.trial_spawn.callback(
+                cog, FailingSpawnContext(), "A" * 500, 100
+            )
+        assert cog.active_trial_id is None
+        assert cog.signup_open is False
+        assert cog.trial_task is None
+        assert any(
+            "SET status='interrupted'" in query for query, _ in pool.conn.executed
+        )
 
     asyncio.run(scenario())
