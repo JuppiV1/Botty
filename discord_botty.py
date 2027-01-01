@@ -664,6 +664,65 @@ async def on_command_error(ctx, error):
     raise error
 
 
+@bot.command(name="cd")
+async def cooldown_status(ctx: commands.Context):
+    """Show your active personal and AI cooldowns."""
+    entries = []
+    if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
+        cursor = 0
+        pattern = f"cd:{ctx.author.id}:*"
+        while True:
+            cursor, keys = await bot.redis.execute_command("SCAN", cursor, "MATCH", pattern, "COUNT", 100)
+            for key in keys:
+                key = key.decode() if isinstance(key, bytes) else str(key)
+                ttl = await bot.redis.execute_command("TTL", key)
+                if ttl and int(ttl) > 0:
+                    command_name = key.split(":", 2)[-1]
+                    entries.append((command_name, int(ttl)))
+            if int(cursor) == 0:
+                break
+    ai_remaining = AI_USER_COOLDOWN_SECONDS - (time.monotonic() - ai_request_times.get(ctx.author.id, 0.0))
+    if 0 < ai_remaining < AI_USER_COOLDOWN_SECONDS:
+        entries.append(("AI chat", int(ai_remaining + 0.999)))
+    if not entries:
+        return await ctx.send(f"✅ {ctx.author.mention}, you have no active cooldowns.")
+    entries.sort(key=lambda item: item[1], reverse=True)
+    lines = [f"**{name}** — {format_cooldown(seconds)}" for name, seconds in entries]
+    await ctx.send(embed=discord.Embed(
+        title=f"⏳ Cooldowns for {ctx.author.display_name}",
+        description="\n".join(lines)[:4000],
+        colour=discord.Colour.blurple(),
+    ))
+
+
+@bot.command(name="resetcd")
+@commands.is_owner()
+async def reset_all_cooldowns(ctx: commands.Context):
+    """Owner only: clear personal, guild, alliance, and AI cooldowns."""
+    cleared = 0
+    if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
+        for pattern in ("cd:*", "guildcd:*", "alliancecd:*"):
+            cursor = 0
+            while True:
+                cursor, keys = await bot.redis.execute_command("SCAN", cursor, "MATCH", pattern, "COUNT", 500)
+                if keys:
+                    cleared += len(keys)
+                    await bot.redis.execute_command("DEL", *keys)
+                if int(cursor) == 0:
+                    break
+        for command in bot.walk_commands():
+            buckets = getattr(command, "_buckets", None)
+            cache = getattr(buckets, "_cache", None)
+            if cache is not None:
+                cache.clear()
+    ai_count = len(ai_request_times)
+    ai_request_times.clear()
+    await ctx.send(
+        f"🧹 Cooldowns reset. Removed **{cleared}** Redis cooldown(s), "
+        f"cleared local command buckets, and reset **{ai_count}** AI timer(s)."
+    )
+
+
 if __name__ == "__main__":
     if TOKEN:
         bot.run(TOKEN)
