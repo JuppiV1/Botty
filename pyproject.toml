@@ -12,8 +12,11 @@ dependencies = ["discord.py>=2.4,<3", "aiohttp[speedups]>=3.9,<4", "asyncpg>=0.2
 [project.optional-dependencies]
 dev = ["pytest>=8,<9", "ruff>=0.6,<1"]
 
+[tool.setuptools.packages.find]
+include = ["bottyrpg*"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "bottyrpg/tests"]
 
 [tool.ruff]
 line-length = 100
