@@ -39,7 +39,19 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "label": "Botty – Admin & Owner",
         "emoji": "🛑",
         "description": "Bot management. Admin/Owner only.",
-        "commands": ["ai", "mode", "thinking", "reset", "tokens", "clean", "hotfix", "shutdown"],
+        "commands": ["ai", "mode", "thinking", "reset", "tokens", "clean", "hotfix", "shutdown", "resetcd"],
+    },
+    "utility": {
+        "label": "Botty – Cooldowns",
+        "emoji": "⏳",
+        "description": "Check your personal cooldowns. Owners can reset one player's cooldowns.",
+        "commands": ["cd"],
+    },
+    "trials": {
+        "label": "Botty – Community Trials",
+        "emoji": "⚔️",
+        "description": "Join cooperative boss battles, earn Trial medals, and spend them in the Trial shop.",
+        "commands": ["trialspawn", "trialmedals", "trialshop", "trialbuy"],
     },
 }
 
@@ -422,7 +434,7 @@ def build_home(h: HelpContext) -> discord.Embed:
         color=COLOR,
     )
 
-    for key in ("chat", "admin"):
+    for key in BOTTY_SECTIONS:
         sec = BOTTY_SECTIONS[key]
         names = " ".join(f"`{h.prefix}{c.qualified_name}`" for c in h.botty_commands(key))
         e.add_field(name=f"{sec['emoji']} {sec['label']}", value=f"{names}\n*{sec['description']}*", inline=False)
@@ -691,7 +703,7 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
 
     def _topics(self, h: HelpContext) -> list[str]:
         names: list[str] = list(BOTTY_SECTIONS.keys()) + list(h.rpg_sections().keys())
-        names += [c.qualified_name for c in h.botty_commands("chat") + h.botty_commands("admin")]
+        names += [c.qualified_name for key in BOTTY_SECTIONS for c in h.botty_commands(key)]
         for cog in h.bottyrpg_cogs():
             names.append(cog.qualified_name.lower())
             for cmd in cog.walk_commands():

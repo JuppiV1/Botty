@@ -153,6 +153,7 @@ class Botty(*_BotBase):
             try:
                 await self.setup_bottyrpg()
                 await self.load_extension("bottyrpg.cogs.quests")
+                await self.load_extension("bottyrpg.cogs.community_raid")
                 _set_command_tree_case_insensitive(self)
                 self.bottyrpg_ready = True
                 print('BottyRPG module loaded.')
@@ -662,6 +663,101 @@ async def on_command_error(ctx, error):
         await ctx.send(f"⚠️ Invalid argument format. Check `{P}help` for usage.", ephemeral=True)
         return
     raise error
+
+
+@bot.command(name="cd", help="Show active RPG, quest-draw, Discord command, and AI cooldowns. Adventure timers remain visible with btimers. Usage: bcd.")
+async def cooldown_status(ctx: commands.Context):
+    """Show your active personal and AI cooldowns."""
+    def format_cooldown(seconds):
+        seconds = max(0, int(seconds))
+        hours, remainder = divmod(seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        if hours:
+            return f"{hours}h {minutes}m"
+        if minutes:
+            return f"{minutes}m {seconds}s"
+        return f"{seconds}s"
+
+    user_id = ctx.author.id
+    entries = []
+    if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
+        cursor = 0
+        pattern = f"cd:{user_id}:*"
+        while True:
+            cursor, keys = await bot.redis.execute_command("SCAN", cursor, "MATCH", pattern, "COUNT", 100)
+            for key in keys:
+                key = key.decode() if isinstance(key, bytes) else str(key)
+                ttl = await bot.redis.execute_command("TTL", key)
+                if ttl and int(ttl) > 0:
+                    entries.append((key.split(":", 2)[-1], int(ttl)))
+            if int(cursor) == 0:
+                break
+        quest_seconds = await bot.pool.fetchval(
+            "SELECT GREATEST(0, FLOOR(EXTRACT(EPOCH FROM "
+            "(last_draw_at + INTERVAL '24 hours' - NOW())))::INT) "
+            "FROM botty_player_quest_draws WHERE user_id=$1;",
+            user_id,
+        )
+        if quest_seconds and quest_seconds > 0:
+            entries.append(("quest draw", int(quest_seconds)))
+        for command in bot.walk_commands():
+            cache = getattr(getattr(command, "_buckets", None), "_cache", None)
+            if cache is not None:
+                bucket = cache.get(user_id)
+                if bucket is not None:
+                    retry_after = bucket.get_retry_after()
+                    if retry_after > 0:
+                        entries.append((command.qualified_name, int(retry_after + 0.999)))
+
+    ai_remaining = AI_USER_COOLDOWN_SECONDS - (time.monotonic() - ai_request_times.get(user_id, 0.0))
+    if 0 < ai_remaining < AI_USER_COOLDOWN_SECONDS:
+        entries.append(("AI chat", int(ai_remaining + 0.999)))
+    if not entries:
+        return await ctx.send(f"✅ {ctx.author.mention}, you have no active cooldowns. Running adventures are separate; check `{P}timers`.")
+    entries.sort(key=lambda item: item[1], reverse=True)
+    lines = [f"**{name}** — {format_cooldown(seconds)}" for name, seconds in entries]
+    await ctx.send(embed=discord.Embed(
+        title=f"⏳ Cooldowns for {ctx.author.display_name}",
+        description="\n".join(lines)[:4000],
+        colour=discord.Colour.blurple(),
+    ))
+
+
+@bot.command(name="resetcd", help="Owner only: reset one player’s personal cooldowns. Usage: bresetcd [@member]. Defaults to your own cooldowns; other players are unaffected.")
+@commands.is_owner()
+async def reset_cooldowns(ctx: commands.Context, member: discord.Member = None):
+    """Owner only: reset one player's personal cooldowns. Defaults to yourself."""
+    target = member or ctx.author
+    cleared = 0
+    cleared_quest_draws = 0
+    if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
+        cursor = 0
+        pattern = f"cd:{target.id}:*"
+        while True:
+            cursor, keys = await bot.redis.execute_command("SCAN", cursor, "MATCH", pattern, "COUNT", 500)
+            if keys:
+                cleared += len(keys)
+                await bot.redis.execute_command("DEL", *keys)
+            if int(cursor) == 0:
+                break
+        result = await bot.pool.execute(
+            "DELETE FROM botty_player_quest_draws WHERE user_id=$1;", target.id
+        )
+        try:
+            cleared_quest_draws = int(result.rsplit(" ", 1)[-1])
+        except (AttributeError, ValueError):
+            cleared_quest_draws = 0
+        for command in bot.walk_commands():
+            cache = getattr(getattr(command, "_buckets", None), "_cache", None)
+            if cache is not None:
+                cache.pop(target.id, None)
+    had_ai_timer = ai_request_times.pop(target.id, None) is not None
+    await ctx.send(
+        f"🧹 Reset personal cooldowns for {target.mention}: **{cleared}** RPG cooldown(s), "
+        f"**{cleared_quest_draws}** quest draw cooldown(s), in-memory command buckets, "
+        f"and {'the AI timer' if had_ai_timer else 'no active AI timer'}. "
+        "Other players' cooldowns were left untouched."
+    )
 
 
 if __name__ == "__main__":
