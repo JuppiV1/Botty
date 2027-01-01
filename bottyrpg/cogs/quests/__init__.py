@@ -52,6 +52,14 @@ class Quests(commands.Cog, name="Quests"):
         """)
 
     @staticmethod
+    async def _has_quest_capacity(conn, user_id):
+        active = await conn.fetchval(
+            "SELECT COUNT(*) FROM botty_player_quests WHERE user_id=$1 AND status='active';",
+            user_id,
+        )
+        return active < 2
+
+    @staticmethod
     def _rewards(rank, difficulty, count):
         multiplier = list(RANK_DATA).index(rank) + 1
         return (difficulty * count * (15 + 5 * multiplier),
@@ -82,10 +90,7 @@ class Quests(commands.Cog, name="Quests"):
                             f"You can draw another quest in **{hours}h {minutes}m**. "
                             "Abandoning a quest does not reset this cooldown."
                         )
-                active = await conn.fetchval(
-                    "SELECT COUNT(*) FROM botty_player_quests WHERE user_id=$1 AND status='active';",
-                    ctx.author.id)
-                if active >= 2:
+                if not await self._has_quest_capacity(conn, ctx.author.id):
                     return await ctx.send("You already have 2 active quests. Complete or abandon one first.")
                 eligible = [row for row in RANKS if row[2] <= level]
                 if not eligible:
