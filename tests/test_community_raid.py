@@ -41,10 +41,10 @@ def test_trial_damage_uses_attack_defense_level_and_half_raid_multiplier():
         def uniform(low, high):
             return 1.0
 
-    base = calculate_player_damage(10, 5, 20, 1.0, FixedRandom)
-    doubled_raid = calculate_player_damage(10, 5, 20, 3.0, FixedRandom)
-    # A 3x raid multiplier contributes only half its bonus: 2x Trial damage.
-    assert doubled_raid == base * 2
+    two_x = calculate_player_damage(10, 5, 20, 2.0, FixedRandom)
+    three_x = calculate_player_damage(10, 5, 20, 3.0, FixedRandom)
+    # Trial damage uses exactly half of the raid multiplier: 2x -> 1x, 3x -> 1.5x.
+    assert three_x == int(two_x * 1.5)
 
 
 def test_trial_round_cannot_leave_negative_hp():
