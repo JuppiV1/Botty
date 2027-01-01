@@ -60,4 +60,4 @@ def test_build_rpg_roast_context_handles_missing_equipment_and_null_values():
     assert "XP: 0" in result
     assert "Class: No Class" in result
     assert "Race: unknown" in result
-    assert "Equipped items: None" in result
+    assert "Equipped item count: 0" in result
