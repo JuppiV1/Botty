@@ -700,6 +700,13 @@ async def cooldown_status(ctx: commands.Context):
         )
         if quest_seconds and quest_seconds > 0:
             entries.append(("quest draw", int(quest_seconds)))
+        trial_spawn_seconds = await bot.pool.fetchval(
+            "SELECT GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (next_spawn_at - NOW())))::INT) "
+            "FROM botty_trial_spawn_cooldowns WHERE user_id=$1;",
+            user_id,
+        )
+        if trial_spawn_seconds and trial_spawn_seconds > 0:
+            entries.append(("Trial spawn", int(trial_spawn_seconds)))
         for command in bot.walk_commands():
             cache = getattr(getattr(command, "_buckets", None), "_cache", None)
             if cache is not None:
@@ -730,6 +737,7 @@ async def reset_cooldowns(ctx: commands.Context, member: discord.Member = None):
     target = member or ctx.author
     cleared = 0
     cleared_quest_draws = 0
+    cleared_trial_spawns = 0
     if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
         cursor = 0
         pattern = f"cd:{target.id}:*"
@@ -747,6 +755,13 @@ async def reset_cooldowns(ctx: commands.Context, member: discord.Member = None):
             cleared_quest_draws = int(result.rsplit(" ", 1)[-1])
         except (AttributeError, ValueError):
             cleared_quest_draws = 0
+        trial_result = await bot.pool.execute(
+            "DELETE FROM botty_trial_spawn_cooldowns WHERE user_id=$1;", target.id
+        )
+        try:
+            cleared_trial_spawns = int(trial_result.rsplit(" ", 1)[-1])
+        except (AttributeError, ValueError):
+            cleared_trial_spawns = 0
         for command in bot.walk_commands():
             cache = getattr(getattr(command, "_buckets", None), "_cache", None)
             if cache is not None:
@@ -754,7 +769,8 @@ async def reset_cooldowns(ctx: commands.Context, member: discord.Member = None):
     had_ai_timer = ai_request_times.pop(target.id, None) is not None
     await ctx.send(
         f"🧹 Reset personal cooldowns for {target.mention}: **{cleared}** RPG cooldown(s), "
-        f"**{cleared_quest_draws}** quest draw cooldown(s), in-memory command buckets, "
+        f"**{cleared_quest_draws}** quest draw cooldown(s), **{cleared_trial_spawns}** Trial spawn cooldown(s), "
+        "in-memory command buckets, "
         f"and {'the AI timer' if had_ai_timer else 'no active AI timer'}. "
         "Other players' cooldowns were left untouched."
     )

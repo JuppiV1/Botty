@@ -86,12 +86,21 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | bshutdown | Shut down | owner |
 | bcd | Show active personal and AI cooldowns (adventure timers: btimers) | everyone |
 | bresetcd [@member] | Reset one player's personal cooldowns (defaults to yourself) | owner |
-| btrialspawn "<name with spaces>" <hp> [signup_minutes] | Open a cooperative Trial with a fixed signup window | owner |
-| btrialmedals | Check your Trial medal balance | everyone |
-| btrialshop | Browse the Trial medal shop | everyone |
-| btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone |
+| btrialspawn [max_players] / btsp | Spawn a random-level private Trial (2-hour personal cooldown; default 10 players; owner may override cap) | everyone |
+| btrialjoin <id> / btj | Join a Trial lobby by ID | everyone |
+| btrials / bts | List active public Trials | everyone |
+| btrialstart <id> / btstart | Start your Trial; locks the lobby | Trial Lead or owner |
+| btrialprivate <id> / btpriv | Make your Trial private | Trial Lead or owner |
+| btrialpublic <id> / btpub | Make your Trial public | Trial Lead or owner |
+| btrialkick <id> @member / btk | Remove a player before the Trial starts | Trial Lead or owner |
+| btrialattack <id> / bta | Spend 1 stamina to attack a started Trial boss | participant |
+| btrialstatus <id> / btst | View Trial boss and lobby status | everyone (public) or authorized private members |
+| btrialstamina / btm | Check Trial stamina (5 max; +1 every 10 minutes) | everyone |
+| btrialmedals / btmed | Check your Trial medal balance | everyone |
+| btrialshop / btshop | Browse the Trial medal shop | everyone |
+| btrialbuy <time/luck/money> [amount] / btbuy | Buy boosters with Trial medals | everyone |
 
-Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community Trials let players join a shared boss through a timed signup button. Each Trial has at most 20 rounds, updates one battle message, and awards persistent Trial medals only on victory; medals can be spent on boosters in the Trial shop.
+Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community Trials are persistent, ID-based boss lobbies. Each spawn rolls a random boss level, starts private, and sends the creator its ID by DM. The creator is the Trial Lead and can change visibility, start the battle, and kick players before it starts. Public Trials appear in `btrials`; lobby messages show the current roster, player cap, boss HP, and expiry. Empty waiting lobbies automatically become public when fewer than 45 minutes remain. Every Trial expires two hours after creation. A Trial accepts up to 10 players by default; only the bot owner can override that cap when spawning. Players spend one Trial stamina per attack (5 maximum, regenerating one every 10 minutes). The Lead starts the battle manually, after which the lobby is locked. Trial attack damage uses half the raid-stat multiplier. Spawning has a 2-hour per-user cooldown, visible in `bcd` and resettable with owner-only `bresetcd`. Only players who dealt damage receive Trial medals; medals can be spent on boosters in the Trial shop.
 
 ## Troubleshooting
 

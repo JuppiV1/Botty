@@ -51,7 +51,7 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "label": "Botty – Community Trials",
         "emoji": "⚔️",
         "description": "Join cooperative boss battles, earn Trial medals, and spend them in the Trial shop.",
-        "commands": ["trialspawn", "trialmedals", "trialshop", "trialbuy"],
+        "commands": ["trialspawn", "trials", "trialjoin", "trialstart", "trialattack", "trialstatus", "trialstamina", "trialpublic", "trialprivate", "trialkick", "trialmedals", "trialshop", "trialbuy"],
     },
 }
 
