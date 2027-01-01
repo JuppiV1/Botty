@@ -43,6 +43,14 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                     schema,
                 )
                 assert status_column == 1
+                trial_columns = await conn.fetch(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema=$1 AND table_name='botty_trials'",
+                    schema,
+                )
+                assert {"started_at", "expires_at", "auto_public_done"} <= {
+                    row["column_name"] for row in trial_columns
+                }
                 await conn.execute(
                     "INSERT INTO botty_raid_medals (user_id, medals) VALUES (7001, 12)"
                 )
