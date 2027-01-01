@@ -1,0 +1,53 @@
+"""PostgreSQL integration test for community raid persistence."""
+import asyncio
+import os
+import uuid
+
+import pytest
+
+asyncpg = pytest.importorskip("asyncpg")
+
+
+def test_community_raid_tables_and_medal_balance_on_postgres():
+    dsn = os.getenv("BOTTY_TEST_DATABASE_URL")
+    if not dsn:
+        pytest.skip("BOTTY_TEST_DATABASE_URL is not configured")
+
+    from bottyrpg.cogs.community_raid import CommunityRaids
+
+    async def scenario():
+        schema = f"raid_test_{uuid.uuid4().hex}"
+        admin = await asyncpg.connect(dsn)
+        pool = None
+        try:
+            await admin.execute(f'CREATE SCHEMA "{schema}"')
+            pool = await asyncpg.create_pool(dsn, server_settings={"search_path": schema})
+            cog = CommunityRaids(type("BotStub", (), {"pool": pool})())
+            await cog.cog_load()
+            async with pool.acquire() as conn:
+                tables = await conn.fetch(
+                    "SELECT tablename FROM pg_tables WHERE schemaname=$1", schema
+                )
+                assert {
+                    "botty_raid_medals",
+                    "botty_raid_history",
+                    "botty_raid_participants",
+                } <= {row["tablename"] for row in tables}
+                await conn.execute(
+                    "INSERT INTO botty_raid_medals (user_id, medals) VALUES (7001, 12)"
+                )
+                await conn.execute(
+                    "INSERT INTO botty_raid_medals (user_id, medals) VALUES (7001, 5) "
+                    "ON CONFLICT (user_id) DO UPDATE SET medals = "
+                    "botty_raid_medals.medals + EXCLUDED.medals"
+                )
+                assert await conn.fetchval(
+                    "SELECT medals FROM botty_raid_medals WHERE user_id=7001"
+                ) == 17
+        finally:
+            if pool is not None:
+                await pool.close()
+            await admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+            await admin.close()
+
+    asyncio.run(scenario())
