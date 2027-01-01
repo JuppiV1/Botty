@@ -695,9 +695,6 @@ class Adventure(commands.Cog):
             await self.bot.pool.execute(
                 'UPDATE profile SET "deaths"="deaths"+1 WHERE "user"=$1;', ctx.author.id
             )
-            quests_cog = self.bot.get_cog("Quests")
-            if quests_cog:
-                await quests_cog.record_adventure(ctx.author.id, num)
             return await ctx.send(
                 embed=discord.Embed(
                     title=_("Adventure Failed"),
@@ -758,10 +755,6 @@ class Adventure(commands.Cog):
                 ctx.author.id,
             )
 
-            quests_cog = self.bot.get_cog("Quests")
-            if quests_cog:
-                await quests_cog.record_adventure(ctx.author.id, num)
-
             if partner := ctx.character_data["marriage"]:
                 await conn.execute(
                     'UPDATE profile SET "money"="money"+($1*(1+"lovescore"/1000000))'
@@ -814,6 +807,10 @@ class Adventure(commands.Cog):
 
             if current_level != new_level:
                 await self.bot.process_levelup(ctx, new_level, current_level)
+
+        quests_cog = self.bot.get_cog("Quests")
+        if quests_cog:
+            await quests_cog.record_adventure(ctx.author.id, num)
 
     @has_char()
     @has_adventure()
