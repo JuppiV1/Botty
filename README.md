@@ -84,9 +84,9 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | bclean [amount] | Delete messages | administrator or owner |
 | babout | Show Botty info | everyone |
 | bshutdown | Shut down | owner |
-| bcd | Show your active personal and AI cooldowns | everyone |
+| bcd | Show active personal and AI cooldowns (adventure timers: btimers) | everyone |
 | bresetcd [@member] | Reset one player's personal cooldowns (defaults to yourself) | owner |
-| btrialspawn <name> <hp> [signup_minutes] | Open a cooperative Trial with a fixed signup window | owner |
+| btrialspawn "<name with spaces>" <hp> [signup_minutes] | Open a cooperative Trial with a fixed signup window | owner |
 | btrialmedals | Check your Trial medal balance | everyone |
 | btrialshop | Browse the Trial medal shop | everyone |
 | btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone |
