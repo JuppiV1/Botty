@@ -13,6 +13,6 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pip install -e ".[dev]"
       - run: python -m pytest -q tests bottyrpg/tests
       - run: python -m compileall -q discord_botty.py botty_help.py botty_helpers.py bottyrpg tests
