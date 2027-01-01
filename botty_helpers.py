@@ -76,14 +76,10 @@ def build_rpg_roast_context(profile, equipped_items=()):
         f"God: {god[:40]}",
     ]
 
-    items = []
-    for item in equipped_items or ():
-        try:
-            name = str(item["name"])[:60]
-            damage = item["damage"]
-            armor = item["armor"]
-        except (KeyError, TypeError):
-            continue
-        items.append(f"{name} (damage {damage}, armor {armor})")
-    lines.append("Equipped items: " + (", ".join(items[:6]) if items else "None"))
+    gear = list(equipped_items or ())[:6]
+    total_damage = sum(float(item["damage"] or 0) for item in gear)
+    total_armor = sum(float(item["armor"] or 0) for item in gear)
+    lines.append(f"Equipped item count: {len(gear)}")
+    lines.append(f"Total equipped damage: {total_damage:g}")
+    lines.append(f"Total equipped armor: {total_armor:g}")
     return "\n".join(lines)
