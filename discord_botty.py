@@ -239,12 +239,13 @@ def get_mode(user_id=None):
     return current_mode
 
 
-async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
+async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE, save_history=True):
     """Send prompts directly to the local Ollama instance and handle tokens."""
     global last_token_stats
     history = user_memory[(user_id, mode)]
     messages = [{"role": "system", "content": MODES[mode]["prompt"]}]
-    messages.extend(list(history))
+    if save_history:
+        messages.extend(list(history))
     
     if current_thinking_level == "off":
         messages.append({"role": "system", "content": "Respond directly without any internal thinking steps."})
@@ -301,7 +302,7 @@ async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
     raw_answer = data.get("message", {}).get("content", "")
     answer = clean_output(raw_answer)
 
-    if answer:
+    if answer and save_history:
         history.append({"role": "user", "content": f"{user_name}: {question}"})
         history.append({"role": "assistant", "content": answer})
         
@@ -536,6 +537,16 @@ async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
         await ctx.send("AI replies are currently disabled. Ask an admin to enable them with the AI command.")
         return
 
+    if TARGET_CHANNEL_ID and ctx.guild:
+        if (not GUILD_ID or ctx.guild.id == GUILD_ID) and ctx.channel.id != TARGET_CHANNEL_ID:
+            await ctx.send(f"Use AI commands in <#{TARGET_CHANNEL_ID}>.")
+            return
+    now = time.monotonic()
+    remaining = AI_USER_COOLDOWN_SECONDS - (now - ai_request_times.get(ctx.author.id, 0.0))
+    if remaining > 0:
+        await ctx.send(f"Give me {remaining:.0f}s before asking another AI question.")
+        return
+
     target = member or ctx.author
     profile = await bot.pool.fetchrow(
         'SELECT name, money, xp, pvpwins, deaths, completed, "class", race, god '
@@ -561,9 +572,19 @@ async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
         f"Character data:\n{stats_context}"
     )
 
-    async with ctx.typing():
-        async with ai_semaphore:
-            answer = await ask_ollama(question, ctx.author.id, target.display_name, mode="chat")
+    ai_request_times[ctx.author.id] = now
+    try:
+        async with ctx.typing():
+            async with ai_semaphore:
+                answer = await ask_ollama(
+                    question, ctx.author.id, target.display_name,
+                    mode="chat", save_history=False,
+                )
+    except Exception as error:
+        import traceback
+        print(f"ROAST OLLAMA ERROR: {type(error).__name__}: {error}")
+        traceback.print_exc()
+        answer = None
     if answer:
         await ctx.reply(f"🎭 **{target.display_name}'s RPG roast**\n{answer}")
     else:
