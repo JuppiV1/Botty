@@ -153,6 +153,7 @@ class Botty(*_BotBase):
             try:
                 await self.setup_bottyrpg()
                 await self.load_extension("bottyrpg.cogs.quests")
+                await self.load_extension("bottyrpg.cogs.community_raid")
                 _set_command_tree_case_insensitive(self)
                 self.bottyrpg_ready = True
                 print('BottyRPG module loaded.')
@@ -667,6 +668,16 @@ async def on_command_error(ctx, error):
 @bot.command(name="cd")
 async def cooldown_status(ctx: commands.Context):
     """Show your active personal and AI cooldowns."""
+    def format_cooldown(seconds):
+        seconds = max(0, int(seconds))
+        hours, remainder = divmod(seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        if hours:
+            return f"{hours}h {minutes}m"
+        if minutes:
+            return f"{minutes}m {seconds}s"
+        return f"{seconds}s"
+
     entries = []
     if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
         cursor = 0
