@@ -4,7 +4,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 SHOP = {
     "time": {"price": 25, "column": "time_booster", "label": "Time Booster"},
@@ -147,8 +147,13 @@ class CommunityRaids(commands.Cog):
                     is_public BOOLEAN NOT NULL DEFAULT FALSE,
                     status TEXT NOT NULL DEFAULT 'active',
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    started_at TIMESTAMPTZ,
+                    expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '2 hours'),
                     ended_at TIMESTAMPTZ
                 );
+                ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
+                ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+                UPDATE botty_trials SET expires_at=created_at + INTERVAL '2 hours' WHERE expires_at IS NULL;
                 CREATE TABLE IF NOT EXISTS botty_trial_participants (
                     trial_code VARCHAR(12) NOT NULL REFERENCES botty_trials(code) ON DELETE CASCADE,
                     user_id BIGINT NOT NULL,
@@ -178,6 +183,32 @@ class CommunityRaids(commands.Cog):
             )
         for row in active:
             self.bot.add_view(TrialView(self, row["code"], row["is_public"]), message_id=row["message_id"])
+        if not self.trial_maintenance.is_running():
+            self.trial_maintenance.start()
+
+    def cog_unload(self):
+        self.trial_maintenance.cancel()
+
+    @tasks.loop(seconds=60)
+    async def trial_maintenance(self):
+        """Expire two-hour Trials and publish empty waiting lobbies with under 45 minutes left."""
+        await self.bot.pool.execute(
+            "UPDATE botty_trials SET status='expired', ended_at=NOW() "
+            "WHERE status='active' AND expires_at <= NOW();"
+        )
+        rows = await self.bot.pool.fetch(
+            "UPDATE botty_trials t SET is_public=TRUE "
+            "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
+            "AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
+            "AND NOT EXISTS (SELECT 1 FROM botty_trial_participants p WHERE p.trial_code=t.code) "
+            "RETURNING t.code;"
+        )
+        for row in rows:
+            await self._refresh_message(row["code"])
+
+    @trial_maintenance.before_loop
+    async def before_trial_maintenance(self):
+        await self.bot.wait_until_ready()
 
     async def _trial(self, code: str):
         return await self.bot.pool.fetchrow(
