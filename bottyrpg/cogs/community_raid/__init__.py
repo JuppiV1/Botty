@@ -285,10 +285,24 @@ class CommunityRaids(commands.Cog):
             )
             await self._edit_trial_message(message, embed=result, view=view)
         except asyncio.CancelledError:
+            try:
+                await self.bot.pool.execute(
+                    "UPDATE botty_raid_history SET status='interrupted' WHERE id=$1 "
+                    "AND status IN ('signup', 'battle');", trial_id
+                )
+            except Exception:
+                pass
             raise
         except Exception:
             import traceback
             traceback.print_exc()
+            try:
+                await self.bot.pool.execute(
+                    "UPDATE botty_raid_history SET status='interrupted' WHERE id=$1 "
+                    "AND status IN ('signup', 'battle');", trial_id
+                )
+            except Exception:
+                traceback.print_exc()
             await ctx.send("The Trial encountered an error. Check the Botty console.")
         finally:
             self.signup_open = False
