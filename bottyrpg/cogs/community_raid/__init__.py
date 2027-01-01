@@ -93,6 +93,7 @@ class CommunityRaids(commands.Cog):
                     boss_name TEXT NOT NULL,
                     max_hp BIGINT NOT NULL,
                     won BOOLEAN NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'unknown',
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
                 CREATE TABLE IF NOT EXISTS botty_raid_participants (
@@ -102,15 +103,23 @@ class CommunityRaids(commands.Cog):
                     PRIMARY KEY (raid_id, user_id)
                 );
             """)
+            await conn.execute(\"\"\"
+                ALTER TABLE botty_raid_history
+                ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'unknown';
+                UPDATE botty_raid_history SET status='won' WHERE won=TRUE AND status='unknown';
+                UPDATE botty_raid_history SET status='interrupted'
+                WHERE status IN ('signup', 'battle');
+            \"\"\")
 
     async def cog_unload(self):
         if self.trial_task and not self.trial_task.done():
             self.trial_task.cancel()
 
-    @commands.command(name="trialspawn", help="Owner only: open a timed cooperative Trial. Usage: btrialspawn <name> <hp> [signup_minutes] (1–30 minutes; default 5).")
+    @commands.command(name="trialspawn", help='Owner only: open a timed Trial. Quote multi-word names. Usage: btrialspawn "Ancient Dragon" <hp> [signup_minutes] (1–30 minutes; default 5).')
     @commands.is_owner()
     async def trial_spawn(self, ctx, boss_name: str, hp: int, signup_minutes: int = 5):
         """Owner only: spawn a Trial. Usage: btrialspawn <name> <hp> [signup_minutes]."""
+        boss_name = boss_name[:80]
         if hp <= 0 or not 1 <= signup_minutes <= 30:
             return await ctx.send("HP must be positive and signup must be between 1 and 30 minutes.")
         async with self._spawn_lock:
@@ -118,9 +127,9 @@ class CommunityRaids(commands.Cog):
                 return await ctx.send("A Trial is already running.")
             async with self.bot.pool.acquire() as conn:
                 trial_id = await conn.fetchval(
-                    "INSERT INTO botty_raid_history (guild_id, channel_id, boss_name, max_hp, won) "
-                    "VALUES ($1, $2, $3, $4, FALSE) RETURNING id;",
-                    ctx.guild.id if ctx.guild else 0, ctx.channel.id, boss_name[:80], hp,
+                    "INSERT INTO botty_raid_history (guild_id, channel_id, boss_name, max_hp, won, status) "
+                    "VALUES ($1, $2, $3, $4, FALSE, 'signup') RETURNING id;",
+                    ctx.guild.id if ctx.guild else 0, ctx.channel.id, boss_name, hp,
                 )
             self.active_trial_id = trial_id
             self.signup_open = True
@@ -133,10 +142,29 @@ class CommunityRaids(commands.Cog):
                 ),
                 colour=discord.Colour.dark_purple(),
             )
-            message = await ctx.send(embed=embed, view=view)
+            try:
+                message = await ctx.send(embed=embed, view=view)
+            except Exception:
+                self.signup_open = False
+                self.active_trial_id = None
+                self.trial_task = None
+                async with self.bot.pool.acquire() as conn:
+                    await conn.execute(
+                        "UPDATE botty_raid_history SET status='interrupted' WHERE id=$1;", trial_id
+                    )
+                raise
             self.trial_task = asyncio.create_task(
-                self._run_trial(ctx, trial_id, boss_name[:80], hp, signup_minutes, view, message)
+                self._run_trial(ctx, trial_id, boss_name, hp, signup_minutes, view, message)
             )
+
+    async def _edit_trial_message(self, message, **kwargs):
+        """Message delivery is best-effort; a deleted message must not cancel combat."""
+        try:
+            await message.edit(**kwargs)
+            return True
+        except discord.HTTPException as error:
+            print(f"Trial message edit failed; continuing battle: {error}")
+            return False
 
     async def _load_combat_stats(self, user_id):
         async with self.bot.pool.acquire() as conn:
@@ -162,6 +190,9 @@ class CommunityRaids(commands.Cog):
                 view.stop()
                 for child in view.children:
                     child.disabled = True
+                await self.bot.pool.execute(
+                    "UPDATE botty_raid_history SET status='battle' WHERE id=$1;", trial_id
+                )
                 participants = await self.bot.pool.fetch(
                     "SELECT user_id FROM botty_raid_participants WHERE raid_id=$1 ORDER BY user_id;",
                     trial_id,
@@ -172,7 +203,11 @@ class CommunityRaids(commands.Cog):
                     description="Nobody joined. The Trial has ended without rewards.",
                     colour=discord.Colour.dark_grey(),
                 )
-                await message.edit(embed=embed, view=view)
+                await self._edit_trial_message(message, embed=embed, view=view)
+                async with self.bot.pool.acquire() as conn:
+                    await conn.execute(
+                        "UPDATE botty_raid_history SET status='no_participants' WHERE id=$1;", trial_id
+                    )
                 return
 
             user_ids = [row["user_id"] for row in participants]
@@ -207,7 +242,7 @@ class CommunityRaids(commands.Cog):
                     value="\n".join(f"<@{uid}> — {dmg:,} damage" for uid, dmg in leaders),
                     inline=False,
                 )
-                await message.edit(embed=embed, view=view)
+                await self._edit_trial_message(message, embed=embed, view=view)
                 if remaining <= 0:
                     break
                 if round_number < MAX_ROUNDS:
@@ -230,7 +265,8 @@ class CommunityRaids(commands.Cog):
                                 user_id, reward,
                             )
                     await conn.execute(
-                        "UPDATE botty_raid_history SET won=$1 WHERE id=$2;", won, trial_id
+                        "UPDATE botty_raid_history SET won=$1, status=$2 WHERE id=$3;",
+                        won, "won" if won else "lost", trial_id
                     )
 
             title = f"🏆 Trial Cleared: {boss_name}" if won else f"💀 Trial Failed: {boss_name}"
@@ -247,7 +283,7 @@ class CommunityRaids(commands.Cog):
                 value=build_final_contributions(total_damage, won),
                 inline=False,
             )
-            await message.edit(embed=result, view=view)
+            await self._edit_trial_message(message, embed=result, view=view)
         except asyncio.CancelledError:
             raise
         except Exception:
