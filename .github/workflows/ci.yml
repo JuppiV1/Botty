@@ -7,6 +7,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: botty
+          POSTGRES_PASSWORD: botty
+          POSTGRES_DB: botty_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U botty -d botty_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BOTTY_TEST_DATABASE_URL: postgresql://botty:botty@localhost:5432/botty_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
