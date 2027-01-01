@@ -1,4 +1,4 @@
-"""Community raid bosses and a persistent raid-medal shop for Botty."""
+"""Cooperative community Trials, separate from BottyRPG's original raids."""
 import asyncio
 import random
 
@@ -10,44 +10,61 @@ SHOP = {
     "luck": {"price": 20, "column": "luck_booster", "label": "Luck Booster"},
     "money": {"price": 25, "column": "money_booster", "label": "Money Booster"},
 }
+MAX_ROUNDS = 20
+ROUND_DELAY = 5
 
 
-class RaidJoinView(discord.ui.View):
-    def __init__(self, cog, raid_id, timeout):
-        super().__init__(timeout=timeout)
+def calculate_player_damage(attack: float, defense: float, level: int, rng=random) -> int:
+    """Scale Trial damage from real equipped RPG stats and character level."""
+    base = 50 + max(0, attack) * 25 + max(0, defense) * 3 + max(0, level) * 2
+    return max(1, int(base * rng.uniform(0.9, 1.1)))
+
+
+def resolve_trial_round(hp: int, damage_by_player: dict[int, int]) -> int:
+    return max(0, hp - sum(damage_by_player.values()))
+
+
+class TrialJoinView(discord.ui.View):
+    """Persistent-through-signup button; deadline is controlled by the Trial task."""
+
+    def __init__(self, cog, trial_id):
+        super().__init__(timeout=None)
         self.cog = cog
-        self.raid_id = raid_id
+        self.trial_id = trial_id
 
-    @discord.ui.button(label="Join raid", style=discord.ButtonStyle.success, emoji="⚔️")
+    @discord.ui.button(label="Join Trial", style=discord.ButtonStyle.success, emoji="⚔️")
     async def join(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if self.trial_id != self.cog.active_trial_id or not self.cog.signup_open:
+            return await interaction.response.send_message("This Trial is no longer accepting players.", ephemeral=True)
         profile = await self.cog.bot.pool.fetchrow(
             'SELECT "user" FROM profile WHERE "user"=$1;', interaction.user.id
         )
         if profile is None:
             return await interaction.response.send_message(
-                "You need a BottyRPG character before joining a raid.", ephemeral=True
+                "You need a BottyRPG character to join a Trial.", ephemeral=True
             )
-        if self.raid_id != self.cog.active_raid_id:
-            return await interaction.response.send_message(
-                "This raid is no longer accepting players.", ephemeral=True
-            )
-        async with self.cog.bot.pool.acquire() as conn:
-            await conn.execute(
-                "INSERT INTO botty_raid_participants (raid_id, user_id) VALUES ($1, $2) "
-                "ON CONFLICT (raid_id, user_id) DO NOTHING;",
-                self.raid_id, interaction.user.id,
-            )
-        await interaction.response.send_message("You're in! Get ready to fight. ⚔️", ephemeral=True)
+        async with self.cog._participant_lock:
+            if not self.cog.signup_open or self.trial_id != self.cog.active_trial_id:
+                return await interaction.response.send_message("Signup has closed.", ephemeral=True)
+            async with self.cog.bot.pool.acquire() as conn:
+                await conn.execute(
+                    "INSERT INTO botty_raid_participants (raid_id, user_id) VALUES ($1, $2) "
+                    "ON CONFLICT (raid_id, user_id) DO NOTHING;",
+                    self.trial_id, interaction.user.id,
+                )
+        await interaction.response.send_message("You're registered for the Trial. Get ready! ⚔️", ephemeral=True)
 
 
 class CommunityRaids(commands.Cog):
-    """Cooperative community raids with persistent raid medals."""
+    """Community Trials with fixed signup, bounded rounds and persistent medals."""
 
     def __init__(self, bot):
         self.bot = bot
-        self.active_raid_id = None
-        self.raid_task = None
+        self.active_trial_id = None
+        self.trial_task = None
+        self.signup_open = False
         self._spawn_lock = asyncio.Lock()
+        self._participant_lock = asyncio.Lock()
 
     async def cog_load(self):
         async with self.bot.pool.acquire() as conn:
@@ -74,132 +91,179 @@ class CommunityRaids(commands.Cog):
             """)
 
     async def cog_unload(self):
-        if self.raid_task and not self.raid_task.done():
-            self.raid_task.cancel()
+        if self.trial_task and not self.trial_task.done():
+            self.trial_task.cancel()
 
-    @commands.command(name="raidspawn")
+    @commands.command(name="trialspawn")
     @commands.is_owner()
-    async def raid_spawn(self, ctx, boss_name: str, hp: int, signup_minutes: int = 5):
-        """Owner only: spawn a shared boss. Usage: braidspawn <name> <hp> [signup_minutes]."""
+    async def trial_spawn(self, ctx, boss_name: str, hp: int, signup_minutes: int = 5):
+        """Owner only: spawn a Trial. Usage: btrialspawn <name> <hp> [signup_minutes]."""
         if hp <= 0 or not 1 <= signup_minutes <= 30:
             return await ctx.send("HP must be positive and signup must be between 1 and 30 minutes.")
         async with self._spawn_lock:
-            if self.active_raid_id is not None:
-                return await ctx.send("A community raid is already running.")
+            if self.active_trial_id is not None:
+                return await ctx.send("A Trial is already running.")
             async with self.bot.pool.acquire() as conn:
-                raid_id = await conn.fetchval(
+                trial_id = await conn.fetchval(
                     "INSERT INTO botty_raid_history (guild_id, channel_id, boss_name, max_hp, won) "
                     "VALUES ($1, $2, $3, $4, FALSE) RETURNING id;",
                     ctx.guild.id if ctx.guild else 0, ctx.channel.id, boss_name[:80], hp,
                 )
-            self.active_raid_id = raid_id
-            view = RaidJoinView(self, raid_id, signup_minutes * 60)
+            self.active_trial_id = trial_id
+            self.signup_open = True
+            view = TrialJoinView(self, trial_id)
             embed = discord.Embed(
-                title=f"🐉 {boss_name} has appeared!",
+                title=f"🌀 Trial: {boss_name}",
                 description=(
-                    f"**Boss HP:** {hp:,}\n"
-                    f"**Signup:** {signup_minutes} minute(s)\n\n"
-                    "Press **Join raid** to fight together. You need a BottyRPG character."
+                    f"**Boss HP:** {hp:,}\n**Signup closes in:** {signup_minutes} minute(s)\n\n"
+                    "Press **Join Trial** to register. A BottyRPG character is required."
                 ),
-                colour=discord.Colour.dark_red(),
+                colour=discord.Colour.dark_purple(),
             )
             message = await ctx.send(embed=embed, view=view)
-            self.raid_task = asyncio.create_task(
-                self._run_raid(ctx, raid_id, boss_name[:80], hp, view, message)
+            self.trial_task = asyncio.create_task(
+                self._run_trial(ctx, trial_id, boss_name[:80], hp, signup_minutes, view, message)
             )
-            await ctx.send("Raid created. I'll start the battle when signup closes.")
 
-    async def _run_raid(self, ctx, raid_id, boss_name, hp, view, message):
-        try:
-            await view.wait()
-            view.stop()
-            participants = await self.bot.pool.fetch(
-                "SELECT user_id FROM botty_raid_participants WHERE raid_id=$1 ORDER BY user_id;",
-                raid_id,
+    async def _load_combat_stats(self, user_id):
+        async with self.bot.pool.acquire() as conn:
+            profile = await conn.fetchrow(
+                'SELECT xp, "class", race FROM profile WHERE "user"=$1;', user_id
             )
+            if profile is None:
+                return 1, 1.0, 0.0
+            items = await self.bot.get_equipped_items_for(user_id, conn=conn)
+            attack, defense = await self.bot.get_damage_armor_for(
+                user_id, items=items, classes=profile["class"], race=profile["race"], conn=conn
+            )
+        from bottyrpg.utils.misc import xptolevel
+        level = int(xptolevel(profile["xp"] or 0))
+        return level, float(attack), float(defense)
+
+    async def _run_trial(self, ctx, trial_id, boss_name, max_hp, signup_minutes, view, message):
+        try:
+            # A fixed deadline: button presses never restart or extend this wait.
+            await asyncio.sleep(signup_minutes * 60)
+            async with self._participant_lock:
+                self.signup_open = False
+                view.stop()
+                for child in view.children:
+                    child.disabled = True
+                participants = await self.bot.pool.fetch(
+                    "SELECT user_id FROM botty_raid_participants WHERE raid_id=$1 ORDER BY user_id;",
+                    trial_id,
+                )
             if not participants:
-                await ctx.send(f"No one joined **{boss_name}**. The raid has ended with no rewards.")
+                embed = discord.Embed(
+                    title=f"Trial closed: {boss_name}",
+                    description="Nobody joined. The Trial has ended without rewards.",
+                    colour=discord.Colour.dark_grey(),
+                )
+                await message.edit(embed=embed, view=view)
                 return
+
             user_ids = [row["user_id"] for row in participants]
-            await ctx.send(f"⚔️ **{len(user_ids)}** raider(s) entered the battle against **{boss_name}**!")
-            remaining = hp
+            stats = {}
+            for user_id in user_ids:
+                stats[user_id] = await self._load_combat_stats(user_id)
+
+            remaining = max_hp
             total_damage = {user_id: 0 for user_id in user_ids}
-            while remaining > 0:
+            rounds_used = 0
+            for round_number in range(1, MAX_ROUNDS + 1):
+                rounds_used = round_number
                 round_damage = {}
-                for user_id in user_ids:
-                    damage = random.randint(100, 300)
+                for user_id, (level, attack, defense) in stats.items():
+                    damage = calculate_player_damage(attack, defense, level)
                     round_damage[user_id] = damage
                     total_damage[user_id] += damage
                 dealt = sum(round_damage.values())
-                remaining = max(0, remaining - dealt)
+                remaining = resolve_trial_round(remaining, round_damage)
+                leaders = sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:8]
                 embed = discord.Embed(
-                    title=f"⚔️ Raid battle — {boss_name}",
-                    description=f"Raid damage: **{dealt:,}**\nBoss HP remaining: **{remaining:,} / {hp:,}**",
+                    title=f"⚔️ Trial Battle — {boss_name}",
+                    description=(
+                        f"**Round:** {round_number}/{MAX_ROUNDS}\n"
+                        f"**Party damage:** {dealt:,}\n"
+                        f"**Boss HP:** {remaining:,} / {max_hp:,}"
+                    ),
                     colour=discord.Colour.orange(),
                 )
-                leaders = sorted(round_damage.items(), key=lambda item: item[1], reverse=True)[:5]
                 embed.add_field(
-                    name="Round damage",
-                    value="\n".join(f"<@{uid}> — {dmg:,}" for uid, dmg in leaders),
+                    name="Top contributors",
+                    value="\n".join(f"<@{uid}> — {dmg:,} damage" for uid, dmg in leaders),
                     inline=False,
                 )
-                await ctx.send(embed=embed)
-                if remaining:
-                    await asyncio.sleep(5)
+                await message.edit(embed=embed, view=view)
+                if remaining <= 0:
+                    break
+                if round_number < MAX_ROUNDS:
+                    await asyncio.sleep(ROUND_DELAY)
+
+            won = remaining <= 0
             async with self.bot.pool.acquire() as conn:
                 async with conn.transaction():
                     for user_id, damage in total_damage.items():
-                        reward = 10 + damage // 1000
-                        await conn.execute(
-                            "INSERT INTO botty_raid_medals (user_id, medals) VALUES ($1, $2) "
-                            "ON CONFLICT (user_id) DO UPDATE SET medals = botty_raid_medals.medals + EXCLUDED.medals;",
-                            user_id, reward,
-                        )
                         await conn.execute(
                             "UPDATE botty_raid_participants SET damage=$1 WHERE raid_id=$2 AND user_id=$3;",
-                            damage, raid_id, user_id,
+                            damage, trial_id, user_id,
                         )
+                        if won:
+                            reward = max(1, min(100, 5 + damage // 500))
+                            await conn.execute(
+                                "INSERT INTO botty_raid_medals (user_id, medals) VALUES ($1, $2) "
+                                "ON CONFLICT (user_id) DO UPDATE SET medals = "
+                                "botty_raid_medals.medals + EXCLUDED.medals;",
+                                user_id, reward,
+                            )
                     await conn.execute(
-                        "UPDATE botty_raid_history SET won=TRUE WHERE id=$1;", raid_id
+                        "UPDATE botty_raid_history SET won=$1 WHERE id=$2;", won, trial_id
                     )
-            result = discord.Embed(
-                title=f"🏆 {boss_name} defeated!",
-                description=f"The party dealt **{hp:,}** damage. Raid medals have been paid to all participants.",
-                colour=discord.Colour.gold(),
+
+            title = f"🏆 Trial Cleared: {boss_name}" if won else f"💀 Trial Failed: {boss_name}"
+            summary = (
+                f"The party defeated the boss in **{rounds_used}/{MAX_ROUNDS} rounds**. "
+                "Raid medals have been awarded based on damage."
+                if won else
+                f"The boss survived **{MAX_ROUNDS} rounds** with **{remaining:,} HP** left. "
+                "No victory medals were awarded."
             )
+            result = discord.Embed(title=title, description=summary, colour=discord.Colour.gold() if won else discord.Colour.dark_red())
             result.add_field(
-                name="Damage & rewards",
+                name="Final contributions",
                 value="\n".join(
-                    f"<@{uid}> — **{damage:,}** damage · **{10 + damage // 1000}** medals"
-                    for uid, damage in sorted(total_damage.items(), key=lambda item: item[1], reverse=True)
-                ),
+                    f"<@{uid}> — **{damage:,}** damage" +
+                    (f" · **{max(1, min(100, 5 + damage // 500))}** medals" if won else "")
+                    for uid, damage in sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:20]
+                ) or "No contributions recorded.",
                 inline=False,
             )
-            await ctx.send(embed=result)
+            await message.edit(embed=result, view=view)
         except asyncio.CancelledError:
             raise
         except Exception:
             import traceback
             traceback.print_exc()
-            await ctx.send("The raid encountered an error. Check the Botty console.")
+            await ctx.send("The Trial encountered an error. Check the Botty console.")
         finally:
-            self.active_raid_id = None
-            self.raid_task = None
+            self.signup_open = False
+            self.active_trial_id = None
+            self.trial_task = None
 
-    @commands.command(name="raidmedals")
-    async def raid_medals(self, ctx):
-        """Show your raid medal balance."""
+    @commands.command(name="trialmedals")
+    async def trial_medals(self, ctx):
+        """Show your Trial medal balance."""
         medals = await self.bot.pool.fetchval(
             "SELECT medals FROM botty_raid_medals WHERE user_id=$1;", ctx.author.id
         ) or 0
-        await ctx.send(f"🏅 {ctx.author.mention}, you have **{medals:,} raid medals**.")
+        await ctx.send(f"🏅 {ctx.author.mention}, you have **{medals:,} Trial medals**.")
 
-    @commands.command(name="raidshop")
-    async def raid_shop(self, ctx):
-        """View items available for raid medals."""
-        embed = discord.Embed(title="🏅 Raid Shop", colour=discord.Colour.gold())
+    @commands.command(name="trialshop")
+    async def trial_shop(self, ctx):
+        """Browse the Trial medal shop."""
+        embed = discord.Embed(title="🏅 Trial Shop", colour=discord.Colour.gold())
         embed.description = "\n".join(
-            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix}raidbuy {key}"
+            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix}trialbuy {key}"
             for key, item in SHOP.items()
         )
         balance = await self.bot.pool.fetchval(
@@ -208,9 +272,9 @@ class CommunityRaids(commands.Cog):
         embed.set_footer(text=f"Your balance: {balance} medals")
         await ctx.send(embed=embed)
 
-    @commands.command(name="raidbuy")
-    async def raid_buy(self, ctx, item: str, amount: int = 1):
-        """Buy boosters with raid medals. Usage: braidbuy <time|luck|money> [amount]."""
+    @commands.command(name="trialbuy")
+    async def trial_buy(self, ctx, item: str, amount: int = 1):
+        """Buy boosters with Trial medals. Usage: btrialbuy <time|luck|money> [amount]."""
         item = item.lower()
         if item not in SHOP or not 1 <= amount <= 100:
             return await ctx.send("Choose time, luck, or money, and an amount from 1 to 100.")
@@ -220,7 +284,7 @@ class CommunityRaids(commands.Cog):
             'SELECT 1 FROM profile WHERE "user"=$1;', ctx.author.id
         )
         if not profile_exists:
-            return await ctx.send("You need a BottyRPG character to use the raid shop.")
+            return await ctx.send("You need a BottyRPG character to use the Trial shop.")
         async with self.bot.pool.acquire() as conn:
             async with conn.transaction():
                 row = await conn.fetchrow(
@@ -229,12 +293,12 @@ class CommunityRaids(commands.Cog):
                     cost, ctx.author.id,
                 )
                 if row is None:
-                    return await ctx.send(f"You need **{cost}** raid medals for that purchase.")
-                updated = await conn.execute(
+                    return await ctx.send(f"You need **{cost}** Trial medals for that purchase.")
+                await conn.execute(
                     f'UPDATE profile SET "{offer["column"]}"="{offer["column"]}"+$1 WHERE "user"=$2;',
                     amount, ctx.author.id,
                 )
-        await ctx.send(f"Purchased **{amount}x {offer['label']}** for **{cost}** raid medals.")
+        await ctx.send(f"Purchased **{amount}x {offer['label']}** for **{cost}** Trial medals.")
 
 
 async def setup(bot):
