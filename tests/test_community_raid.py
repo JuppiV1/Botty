@@ -5,11 +5,14 @@ import pytest
 pytest.importorskip("discord")
 
 from bottyrpg.cogs.community_raid import (
+    BOSS_HP_PER_LEVEL_MAX,
+    BOSS_HP_PER_LEVEL_MIN,
     DEFAULT_MAX_PLAYERS,
     MAX_STAMINA,
     SHOP,
     SPAWN_COOLDOWN_SECONDS,
     STAMINA_REGEN_SECONDS,
+    calculate_boss_hp,
     calculate_player_damage,
     calculate_trial_medals,
     build_final_contributions,
@@ -46,6 +49,25 @@ def test_trial_damage_uses_attack_defense_level_and_half_raid_multiplier():
     three_x = calculate_player_damage(10, 5, 20, 3.0, FixedRandom)
     # Trial damage uses exactly half of the raid multiplier: 2x -> 1x, 3x -> 1.5x.
     assert three_x == int(two_x * 1.5)
+
+
+def test_trial_boss_hp_is_800_to_900_per_level():
+    class LowestRoll:
+        @staticmethod
+        def randint(low, high):
+            return low
+
+    class HighestRoll:
+        @staticmethod
+        def randint(low, high):
+            return high
+
+    assert (BOSS_HP_PER_LEVEL_MIN, BOSS_HP_PER_LEVEL_MAX) == (800, 900)
+    assert calculate_boss_hp(30, LowestRoll) == 24_000
+    assert calculate_boss_hp(30, HighestRoll) == 27_000
+    # The user's 10-player example estimates roughly 25,600 total damage.
+    # A level-30 boss therefore sits around that budget, rather than 240k–360k HP.
+    assert 24_000 <= 30 * 850 <= 27_000
 
 
 def test_trial_round_cannot_leave_negative_hp():
