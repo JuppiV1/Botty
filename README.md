@@ -86,12 +86,12 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | bshutdown | Shut down | owner |
 | bcd | Show active personal and AI cooldowns (adventure timers: btimers) | everyone |
 | bresetcd [@member] | Reset one player's personal cooldowns (defaults to yourself) | owner |
-| btrialspawn "<name with spaces>" <hp> [signup_minutes] | Open a cooperative Trial with a fixed signup window | owner |
-| btrialmedals | Check your Trial medal balance | everyone |
+| btrialspawn [max_players] | Spawn a random-level persistent Trial (2-hour personal cooldown; default 10 players; only owner can override cap) | everyone |
+| btrialjoin <id> | Join a Trial by ID | everyone |\n| btrials | List active public Trials | everyone |\n| btrialprivate <id> / btrialpublic <id> | Change your Trial visibility | creator or owner |\n| btrialattack <id> | Spend 1 stamina to attack a joined Trial boss | participant |\n| btrialstatus <id> | View Trial boss and lobby status | everyone (public) or joined/creator (private) |\n| btrialstamina | Check Trial stamina (5 max; +1 every 10 minutes) | everyone |\n| btrialmedals | Check your Trial medal balance | everyone |
 | btrialshop | Browse the Trial medal shop | everyone |
 | btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone |
 
-Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community Trials let players join a shared boss through a timed signup button. Each Trial has at most 20 rounds, updates one battle message, and awards persistent Trial medals only on victory; medals can be spent on boosters in the Trial shop.
+Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community Trials are persistent, ID-based boss lobbies. Each spawn rolls a random boss level, starts private, and sends the creator its ID by DM. The creator can make it public for the btrials directory. A Trial accepts up to 10 players by default; only the bot owner can override that cap when spawning. Players spend one Trial stamina per attack (5 maximum, regenerating one every 10 minutes). Trial attack damage uses half of the character raid-stat multiplier. Spawning has a 2-hour per-user cooldown. Victory awards persistent Trial medals based on contribution; medals can be spent on boosters in the Trial shop. The legacy owner-only `bgm trialspawn` command remains separate.
 
 ## Troubleshooting
 
