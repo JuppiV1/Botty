@@ -83,6 +83,11 @@ DIRECTION = Literal["n", "e", "s", "w"]
 ALL_DIRECTIONS: set[DIRECTION] = {"n", "e", "s", "w"}
 
 
+def adventure_duration(adventure_number: int) -> timedelta:
+    """One hour at difficulty 1, scaling to 15.5 hours at difficulty 30."""
+    return timedelta(minutes=30 * (adventure_number + 1))
+
+
 class ActiveAdventureAction(Enum):
     MoveNorth = 0
     MoveEast = 1
@@ -533,7 +538,7 @@ class Adventure(commands.Cog):
             """`<adventure_number>` - a whole number from 1 to 30
 
             Send your character on an adventure with the difficulty `<adventure_number>`.
-            The adventure will take `<adventure_number>` hours if no time booster is used, and half as long if a time booster is used.
+            Base duration is 30 minutes plus 30 minutes per difficulty level (1 hour at difficulty 1, 15.5 hours at difficulty 30), before reductions and boosters.
 
             If you are in an alliance which owns a city with adventure buildings, your adventure time will be reduced by the adventure building level in %.
             Donators' time will also be reduced:
@@ -549,7 +554,7 @@ class Adventure(commands.Cog):
                     level=adventure_number
                 )
             )
-        time = timedelta(hours=adventure_number)
+        time = adventure_duration(adventure_number)
 
         if buildings := await self.bot.get_city_buildings(ctx.character_data["guild"]):
             time -= time * (buildings["adventure_building"] / 100)
