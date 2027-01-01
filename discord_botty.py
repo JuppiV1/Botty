@@ -701,11 +701,6 @@ async def cooldown_status(ctx: commands.Context):
         if quest_seconds and quest_seconds > 0:
             entries.append(("quest draw", int(quest_seconds)))
         # Also include in-process discord.py cooldown buckets, where available.
-        quest_draws = await bot.pool.execute("DELETE FROM botty_player_quest_draws;")
-        try:
-            cleared_quest_draws = int(quest_draws.rsplit(" ", 1)[-1])
-        except (AttributeError, ValueError):
-            cleared_quest_draws = 0
         for command in bot.walk_commands():
             buckets = getattr(command, "_buckets", None)
             cache = getattr(buckets, "_cache", None)
@@ -737,6 +732,7 @@ async def cooldown_status(ctx: commands.Context):
 async def reset_all_cooldowns(ctx: commands.Context):
     """Owner only: clear personal, guild, alliance, and AI cooldowns."""
     cleared = 0
+    cleared_quest_draws = 0
     if BOTTYRPG_ENABLED and getattr(bot, "bottyrpg_ready", False):
         for pattern in ("cd:*", "guildcd:*", "alliancecd:*"):
             cursor = 0
@@ -747,6 +743,11 @@ async def reset_all_cooldowns(ctx: commands.Context):
                     await bot.redis.execute_command("DEL", *keys)
                 if int(cursor) == 0:
                     break
+        quest_draws = await bot.pool.execute("DELETE FROM botty_player_quest_draws;")
+        try:
+            cleared_quest_draws = int(quest_draws.rsplit(" ", 1)[-1])
+        except (AttributeError, ValueError):
+            cleared_quest_draws = 0
         for command in bot.walk_commands():
             buckets = getattr(command, "_buckets", None)
             cache = getattr(buckets, "_cache", None)
