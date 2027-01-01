@@ -96,13 +96,13 @@ def make_trial_embed(
 class TrialView(discord.ui.View):
     """Persistent join and attack controls for one Trial."""
 
-    def __init__(self, cog, code: str, is_public: bool = True):
+    def __init__(self, cog, code: str, is_public: bool = True, started: bool = False):
         super().__init__(timeout=None)
         self.cog = cog
         self.code = code
         self.join.custom_id = f"botty_trial_join:{code}"
         self.attack.custom_id = f"botty_trial_attack:{code}"
-        if not is_public:
+        if not is_public or started:
             self.remove_item(self.join)
 
     @discord.ui.button(label="Join Trial", style=discord.ButtonStyle.success, emoji="⚔️")
@@ -189,10 +189,10 @@ class CommunityRaids(commands.Cog):
                 WHERE status IN ('signup', 'battle');
             """)
             active = await conn.fetch(
-                "SELECT code, message_id, is_public FROM botty_trials WHERE status='active' AND message_id IS NOT NULL;"
+                "SELECT code, message_id, is_public, started_at FROM botty_trials WHERE status='active' AND message_id IS NOT NULL;"
             )
         for row in active:
-            self.bot.add_view(TrialView(self, row["code"], row["is_public"]), message_id=row["message_id"])
+            self.bot.add_view(TrialView(self, row["code"], row["is_public"], row["started_at"] is not None), message_id=row["message_id"])
         if not self.trial_maintenance.is_running():
             self.trial_maintenance.start()
 
@@ -222,7 +222,7 @@ class CommunityRaids(commands.Cog):
 
     async def _trial(self, code: str):
         return await self.bot.pool.fetchrow(
-            "SELECT * FROM botty_trials WHERE code=$1 AND status='active';", code.upper()
+            "SELECT * FROM botty_trials WHERE code=$1 AND status='active' AND expires_at > NOW();", code.upper()
         )
 
     async def _participant_count(self, code: str) -> int:
@@ -522,6 +522,46 @@ class CommunityRaids(commands.Cog):
     @commands.command(name="trialpublic", aliases=["tpub"], help="Make your Trial public. Usage: btrialpublic <id>.")
     async def trial_public(self, ctx, code: str):
         await self._set_visibility(ctx, code, True)
+
+    @commands.command(name="trialstart", aliases=["tstart"], help="Start your Trial and lock its lobby. Usage: btrialstart <id>.")
+    async def trial_start(self, ctx, code: str):
+        code = code.upper()
+        trial = await self._trial(code)
+        if not trial:
+            return await ctx.send("That Trial does not exist or has expired.")
+        if trial["creator_id"] != ctx.author.id and not await self.bot.is_owner(ctx.author):
+            return await ctx.send("Only the Trial Lead or bot owner can start this Trial.")
+        if trial["started_at"] is not None:
+            return await ctx.send("This Trial has already started.")
+        if await self._participant_count(code) == 0:
+            return await ctx.send("At least one player must join before the Trial can start.")
+        await self.bot.pool.execute(
+            "UPDATE botty_trials SET started_at=NOW() WHERE code=$1 AND status='active' AND started_at IS NULL;",
+            code,
+        )
+        await self._refresh_message(code)
+        await ctx.send(f"⚔️ Trial `{code}` has started! The lobby is now locked.")
+
+    @commands.command(name="trialkick", aliases=["tk"], help="Remove a player from your waiting Trial. Usage: btrialkick <id> @member.")
+    async def trial_kick(self, ctx, code: str, member: discord.Member):
+        code = code.upper()
+        trial = await self._trial(code)
+        if not trial:
+            return await ctx.send("That Trial does not exist or has expired.")
+        if trial["creator_id"] != ctx.author.id and not await self.bot.is_owner(ctx.author):
+            return await ctx.send("Only the Trial Lead or bot owner can kick players.")
+        if trial["started_at"] is not None:
+            return await ctx.send("The Trial has started; its lobby is locked.")
+        if member.id == trial["creator_id"]:
+            return await ctx.send("The Trial Lead cannot be kicked.")
+        result = await self.bot.pool.execute(
+            "DELETE FROM botty_trial_participants WHERE trial_code=$1 AND user_id=$2;",
+            code, member.id,
+        )
+        if result.endswith(" 0"):
+            return await ctx.send("That player is not in this Trial.")
+        await self._refresh_message(code)
+        await ctx.send(f"Removed {member.mention} from Trial `{code}`.")
 
     @commands.command(name="trialattack", aliases=["ta"], help="Spend one stamina to attack a joined Trial. Usage: btrialattack <id>.")
     async def trial_attack(self, ctx, code: str):
