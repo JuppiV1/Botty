@@ -35,12 +35,20 @@ def resolve_trial_round(hp: int, damage_by_player: dict[int, int]) -> int:
     return max(0, hp - sum(damage_by_player.values()))
 
 
+def calculate_trial_medals(damage: int) -> int:
+    """Return zero for idle joiners; active contributors receive at least five medals."""
+    if damage <= 0:
+        return 0
+    return min(100, 5 + damage // 500)
+
+
 def build_final_contributions(total_damage: dict[int, int], won: bool) -> str:
     lines = []
-    for user_id, damage in sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:15]:
+    contributors = ((user_id, damage) for user_id, damage in total_damage.items() if damage > 0)
+    for user_id, damage in sorted(contributors, key=lambda pair: pair[1], reverse=True)[:15]:
         line = f"<@{user_id}> — **{damage:,}** damage"
         if won:
-            line += f" · **{max(1, min(100, 5 + damage // 500))}** medals"
+            line += f" · **{calculate_trial_medals(damage)}** medals"
         lines.append(line)
     return ("\n".join(lines) or "No contributions recorded.")[:1024]
 
@@ -318,7 +326,7 @@ class CommunityRaids(commands.Cog):
                         # Joining alone is not a contribution and must never earn medals.
                         if row["damage"] <= 0:
                             continue
-                        reward = min(100, 5 + row["damage"] // 500)
+                        reward = calculate_trial_medals(row["damage"])
                         await conn.execute(
                             "INSERT INTO botty_raid_medals (user_id, medals) VALUES ($1, $2) "
                             "ON CONFLICT (user_id) DO UPDATE SET medals=botty_raid_medals.medals+EXCLUDED.medals;",
