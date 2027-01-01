@@ -58,7 +58,7 @@ def stamina_after_regen(stamina: int, updated_at: datetime, now: datetime | None
 def make_trial_embed(trial: dict, participants: int, stamina_note: str | None = None) -> discord.Embed:
     visibility = "Public" if trial["is_public"] else "Private"
     embed = discord.Embed(
-        title=f"🌀 Trial #{trial['code']} — {trial['boss_name']}",
+        title=(f"🌀 Trial #{trial['code']} — {trial['boss_name']}" if trial["is_public"] else f"🌀 Private Trial — {trial['boss_name']}"),
         description=(
             f"**Boss level:** {trial['boss_level']}\n"
             f"**Boss HP:** {trial['current_hp']:,} / {trial['max_hp']:,}\n"
@@ -78,12 +78,14 @@ def make_trial_embed(trial: dict, participants: int, stamina_note: str | None = 
 class TrialView(discord.ui.View):
     """Persistent join and attack controls for one Trial."""
 
-    def __init__(self, cog, code: str):
+    def __init__(self, cog, code: str, is_public: bool = True):
         super().__init__(timeout=None)
         self.cog = cog
         self.code = code
         self.join.custom_id = f"botty_trial_join:{code}"
         self.attack.custom_id = f"botty_trial_attack:{code}"
+        if not is_public:
+            self.remove_item(self.join)
 
     @discord.ui.button(label="Join Trial", style=discord.ButtonStyle.success, emoji="⚔️")
     async def join(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -164,10 +166,10 @@ class CommunityRaids(commands.Cog):
                 WHERE status IN ('signup', 'battle');
             """)
             active = await conn.fetch(
-                "SELECT code, message_id FROM botty_trials WHERE status='active' AND message_id IS NOT NULL;"
+                "SELECT code, message_id, is_public FROM botty_trials WHERE status='active' AND message_id IS NOT NULL;"
             )
         for row in active:
-            self.bot.add_view(TrialView(self, row["code"]), message_id=row["message_id"])
+            self.bot.add_view(TrialView(self, row["code"], row["is_public"]), message_id=row["message_id"])
 
     async def _trial(self, code: str):
         return await self.bot.pool.fetchrow(
@@ -192,7 +194,7 @@ class CommunityRaids(commands.Cog):
         try:
             message = await channel.fetch_message(trial["message_id"])
             count = await self._participant_count(code)
-            await message.edit(embed=make_trial_embed(trial, count), view=TrialView(self, code))
+            await message.edit(embed=make_trial_embed(trial, count), view=TrialView(self, code, trial["is_public"]))
         except discord.HTTPException:
             return
 
@@ -391,14 +393,14 @@ class CommunityRaids(commands.Cog):
                     boss, level, hp, capacity,
                 )
         trial = await self._trial(code)
-        view = TrialView(self, code)
+        view = TrialView(self, code, is_public=False)
         try:
             message = await ctx.send(embed=make_trial_embed(trial, 0), view=view)
         except discord.HTTPException:
             await self.bot.pool.execute("UPDATE botty_trials SET status='interrupted', ended_at=NOW() WHERE code=$1;", code)
             raise
         await self.bot.pool.execute("UPDATE botty_trials SET message_id=$1 WHERE code=$2;", message.id, code)
-        self.bot.add_view(TrialView(self, code), message_id=message.id)
+        self.bot.add_view(TrialView(self, code, is_public=False), message_id=message.id)
         try:
             await ctx.author.send(
                 f"Your Trial **{boss} (Level {level})** has spawned. Trial ID: `{code}`. "
