@@ -546,7 +546,7 @@ async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
         return
 
     equipped_items = await bot.pool.fetch(
-        'SELECT a.name, a.damage, a.armor FROM inventory i '
+        'SELECT a.damage, a.armor FROM inventory i '
         'JOIN allitems a ON a.id=i.item '
         'WHERE a.owner=$1 AND i.equipped=TRUE ORDER BY a.name LIMIT 6;',
         target.id,
