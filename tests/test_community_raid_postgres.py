@@ -33,6 +33,12 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                     "botty_raid_history",
                     "botty_raid_participants",
                 } <= {row["tablename"] for row in tables}
+                status_column = await conn.fetchval(
+                    "SELECT 1 FROM information_schema.columns "
+                    "WHERE table_schema=$1 AND table_name='botty_raid_history' AND column_name='status'",
+                    schema,
+                )
+                assert status_column == 1
                 await conn.execute(
                     "INSERT INTO botty_raid_medals (user_id, medals) VALUES (7001, 12)"
                 )
