@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from bottyrpg.utils.command_aliases import is_command_message, rewrite_spaced_command
@@ -33,8 +35,7 @@ def test_rewrite_is_case_insensitive():
     assert rewrite_spaced_command("B TRIAL ATTACK CODE", "b", {"trialattack"}) == "btrialattack CODE"
 
 
-@pytest.mark.asyncio
-async def test_on_message_command_gate_skips_ai_for_spaced_command():
+def test_on_message_command_gate_skips_ai_for_spaced_command():
     class FakeContext:
         valid = True
 
@@ -42,4 +43,4 @@ async def test_on_message_command_gate_skips_ai_for_spaced_command():
         async def get_context(self, message):
             return FakeContext()
 
-    assert await is_command_message(FakeBot(), object()) is True
+    assert asyncio.run(is_command_message(FakeBot(), object())) is True
