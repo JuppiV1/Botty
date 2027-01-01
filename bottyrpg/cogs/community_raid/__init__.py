@@ -63,18 +63,28 @@ def stamina_after_regen(stamina: int, updated_at: datetime, now: datetime | None
     return stamina + gained, updated_at + timedelta(seconds=gained * STAMINA_REGEN_SECONDS)
 
 
-def make_trial_embed(trial: dict, participants: int, stamina_note: str | None = None) -> discord.Embed:
+def make_trial_embed(
+    trial: dict, participants: int, roster: list[str] | None = None,
+    stamina_note: str | None = None,
+) -> discord.Embed:
     visibility = "Public" if trial["is_public"] else "Private"
+    started = trial.get("started_at") is not None
+    expires = trial.get("expires_at")
+    expiry_text = f"<t:{int(expires.timestamp())}:R>" if expires else "in 2 hours"
+    roster_text = ", ".join(roster or []) or "No players have joined yet."
     embed = discord.Embed(
         title=(f"🌀 Trial #{trial['code']} — {trial['boss_name']}" if trial["is_public"] else f"🌀 Private Trial — {trial['boss_name']}"),
         description=(
             f"**Boss level:** {trial['boss_level']}\n"
             f"**Boss HP:** {trial['current_hp']:,} / {trial['max_hp']:,}\n"
             f"**Players:** {participants}/{trial['max_players']}\n"
-            f"**Visibility:** {visibility}\n\n"
-            "Join with `btrialjoin <id>` and attack with `btrialattack <id>`. "
-            "Each attack costs 1 stamina. Stamina regenerates by 1 every 10 minutes "
-            "up to 5."
+            f"**Trial Lead:** <@{trial['creator_id']}>\n"
+            f"**Visibility:** {visibility}\n"
+            f"**State:** {'Battle started' if started else 'Waiting for players'}\n"
+            f"**Expires:** {expiry_text}\n\n"
+            f"**Lobby roster:** {roster_text}\n\n"
+            + ("Attack with `btrialattack <id>`. " if started else "The Trial Lead can start with `btrialstart <id>`. ")
+            + "Each attack costs 1 stamina. Stamina regenerates by 1 every 10 minutes up to 5."
         ),
         colour=discord.Colour.dark_purple(),
     )
@@ -220,6 +230,13 @@ class CommunityRaids(commands.Cog):
             "SELECT count(*) FROM botty_trial_participants WHERE trial_code=$1;", code
         ) or 0
 
+    async def _participant_roster(self, code: str) -> list[str]:
+        rows = await self.bot.pool.fetch(
+            "SELECT user_id FROM botty_trial_participants WHERE trial_code=$1 ORDER BY joined_at;",
+            code,
+        )
+        return [f"<@{row['user_id']}>" for row in rows]
+
     async def _refresh_message(self, code: str):
         trial = await self._trial(code)
         if not trial or not trial["message_id"]:
@@ -233,7 +250,11 @@ class CommunityRaids(commands.Cog):
         try:
             message = await channel.fetch_message(trial["message_id"])
             count = await self._participant_count(code)
-            await message.edit(embed=make_trial_embed(trial, count), view=TrialView(self, code, trial["is_public"]))
+            roster = await self._participant_roster(code)
+            await message.edit(
+                embed=make_trial_embed(trial, count, roster),
+                view=TrialView(self, code, trial["is_public"], trial.get("started_at") is not None),
+            )
         except discord.HTTPException:
             return
 
@@ -254,6 +275,8 @@ class CommunityRaids(commands.Cog):
                 )
                 if not locked:
                     return False, "That Trial has ended."
+                if locked["started_at"] is not None:
+                    return False, "This Trial has already started; its lobby is locked."
                 existing = await conn.fetchval(
                     "SELECT 1 FROM botty_trial_participants WHERE trial_code=$1 AND user_id=$2;",
                     code, user.id,
@@ -316,6 +339,8 @@ class CommunityRaids(commands.Cog):
                 )
                 if not locked:
                     return False, "The boss has already been defeated.", None
+                if locked["started_at"] is None:
+                    return False, "The Trial has not started yet. The Trial Lead must use btrialstart.", None
                 stamina = await conn.fetchrow(
                     "SELECT stamina, updated_at FROM botty_trial_stamina WHERE user_id=$1 FOR UPDATE;",
                     user.id,
