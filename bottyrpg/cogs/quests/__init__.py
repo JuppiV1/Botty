@@ -149,6 +149,7 @@ class Quests(commands.Cog, name="Quests"):
                         await conn.execute(
                             "UPDATE botty_player_quests SET progress=$2 WHERE id=$1 AND status='active';",
                             quest["id"], progress
+                        )
                 return completed_quests
 
 
