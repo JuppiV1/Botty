@@ -1,18 +1,134 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 import pytest
 
 pytest.importorskip("discord")
 
-from bottyrpg.cogs.community_raid import SHOP
+from bottyrpg.cogs.community_raid import (
+    MAX_ROUNDS,
+    SHOP,
+    CommunityRaids,
+    calculate_player_damage,
+    resolve_trial_round,
+)
 
 
-def test_raid_shop_only_offers_existing_profile_boosters():
+def test_trial_shop_only_offers_existing_profile_boosters():
     assert set(SHOP) == {"time", "luck", "money"}
     assert {item["column"] for item in SHOP.values()} == {
-        "time_booster",
-        "luck_booster",
-        "money_booster",
+        "time_booster", "luck_booster", "money_booster",
     }
 
 
-def test_raid_shop_prices_are_positive():
+def test_trial_shop_prices_are_positive():
     assert all(item["price"] > 0 for item in SHOP.values())
+
+
+def test_trial_damage_uses_attack_defense_and_level():
+    class FixedRandom:
+        @staticmethod
+        def uniform(low, high):
+            return 1.0
+
+    weak = calculate_player_damage(1, 0, 1, FixedRandom)
+    strong = calculate_player_damage(10, 5, 20, FixedRandom)
+    assert strong > weak > 0
+
+
+def test_trial_round_cannot_leave_negative_hp():
+    assert resolve_trial_round(50, {1: 100, 2: 25}) == 0
+
+
+class FakeConn:
+    def __init__(self):
+        self.executed = []
+
+    async def execute(self, query, *args):
+        self.executed.append((query, args))
+        return "UPDATE 1"
+
+    @asynccontextmanager
+    async def transaction(self):
+        yield
+
+
+class FakePool:
+    def __init__(self, participants):
+        self.participants = participants
+        self.conn = FakeConn()
+
+    async def fetch(self, query, *args):
+        return [{"user_id": uid} for uid in self.participants]
+
+    @asynccontextmanager
+    async def acquire(self):
+        yield self.conn
+
+
+class FakeMessage:
+    def __init__(self):
+        self.edits = []
+
+    async def edit(self, **kwargs):
+        self.edits.append(kwargs)
+
+
+class FakeView:
+    def __init__(self):
+        self.children = [type("Button", (), {"disabled": False})()]
+
+    def stop(self):
+        self.stopped = True
+
+
+class FakeContext:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, message):
+        self.sent.append(message)
+
+
+@pytest.mark.parametrize("boss_hp, expected_win", [(100, True), (10**9, False)])
+def test_full_trial_battle_awards_only_on_victory(monkeypatch, boss_hp, expected_win):
+    async def no_sleep(_seconds):
+        return None
+
+    monkeypatch.setattr(asyncio, "sleep", no_sleep)
+
+    async def scenario():
+        pool = FakePool([101, 202])
+        bot = type("BotStub", (), {"pool": pool})()
+        cog = CommunityRaids(bot)
+        cog.active_trial_id = 77
+        cog.signup_open = True
+        cog._load_combat_stats = lambda user_id: None
+
+        async def fake_stats(user_id):
+            return (10, 10.0, 5.0)
+
+        cog._load_combat_stats = fake_stats
+        # Fixed damage: each participant deals 50 + 250 + 15 + 20 = 335 per round.
+        message = FakeMessage()
+        view = FakeView()
+        ctx = FakeContext()
+        await cog._run_trial(ctx, 77, "Test Wyrm", boss_hp, 1, view, message)
+
+        assert view.stopped
+        assert view.children[0].disabled
+        assert len(message.edits) <= MAX_ROUNDS + 2
+        assert message.edits[-1]["embed"].title.startswith("🏆" if expected_win else "💀")
+        medal_writes = [
+            entry for entry in pool.conn.executed
+            if "INSERT INTO botty_raid_medals" in entry[0]
+        ]
+        assert bool(medal_writes) is expected_win
+        history_update = [
+            entry for entry in pool.conn.executed
+            if "UPDATE botty_raid_history SET won" in entry[0]
+        ]
+        assert history_update and history_update[0][1][0] is expected_win
+        assert cog.active_trial_id is None
+
+    asyncio.run(scenario())
