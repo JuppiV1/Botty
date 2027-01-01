@@ -35,6 +35,7 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                     "botty_trials",
                     "botty_trial_participants",
                     "botty_trial_stamina",
+                    "botty_trial_kicked_participants",
                     "botty_trial_spawn_cooldowns",
                 } <= {row["tablename"] for row in tables}
                 status_column = await conn.fetchval(
@@ -51,6 +52,28 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                 assert {"started_at", "expires_at", "auto_public_done"} <= {
                     row["column_name"] for row in trial_columns
                 }
+                # Simultaneous first attacks must create one stamina row,
+                # then serialize their decrements under SELECT FOR UPDATE.
+                async def spend_stamina():
+                    async with pool.acquire() as attack_conn:
+                        async with attack_conn.transaction():
+                            await attack_conn.execute(
+                                "INSERT INTO botty_trial_stamina (user_id, stamina) VALUES (8001, 5) "
+                                "ON CONFLICT (user_id) DO NOTHING"
+                            )
+                            row = await attack_conn.fetchrow(
+                                "SELECT stamina FROM botty_trial_stamina WHERE user_id=8001 FOR UPDATE"
+                            )
+                            await asyncio.sleep(0.01)
+                            await attack_conn.execute(
+                                "UPDATE botty_trial_stamina SET stamina=$1 WHERE user_id=8001",
+                                row["stamina"] - 1,
+                            )
+
+                await asyncio.gather(spend_stamina(), spend_stamina())
+                assert await conn.fetchval(
+                    "SELECT stamina FROM botty_trial_stamina WHERE user_id=8001"
+                ) == 3
                 await conn.execute(
                     "INSERT INTO botty_raid_medals (user_id, medals) VALUES (7001, 12)"
                 )
