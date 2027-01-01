@@ -810,7 +810,12 @@ class Adventure(commands.Cog):
 
         quests_cog = self.bot.get_cog("Quests")
         if quests_cog:
-            await quests_cog.record_adventure(ctx.author.id, num)
+            completed_quests = await quests_cog.record_adventure(ctx.author.id, num)
+            for quest_id, reward_gold, reward_xp in completed_quests:
+                await ctx.send(
+                    f"🏆 **Quest #{quest_id} completed!** Bonus reward: "
+                    f"**{reward_gold:,} gold** and **{reward_xp:,} XP**."
+                )
 
     @has_char()
     @has_adventure()
