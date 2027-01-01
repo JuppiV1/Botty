@@ -11,6 +11,7 @@ from bottyrpg.cogs.community_raid import (
     SPAWN_COOLDOWN_SECONDS,
     STAMINA_REGEN_SECONDS,
     calculate_player_damage,
+    calculate_trial_medals,
     build_final_contributions,
     resolve_trial_round,
     stamina_after_regen,
@@ -76,3 +77,18 @@ def test_stamina_keeps_partial_regen_time():
     assert stamina == 2
     assert updated == last_update + timedelta(seconds=STAMINA_REGEN_SECONDS)
     assert int((now - updated).total_seconds()) == 30
+
+
+
+def test_idle_trial_players_receive_no_medals():
+    assert calculate_trial_medals(0) == 0
+    assert calculate_trial_medals(-1) == 0
+    assert calculate_trial_medals(1) == 5
+    assert calculate_trial_medals(500_000) == 100
+
+
+def test_final_contributions_exclude_idle_players():
+    value = build_final_contributions({100: 0, 101: 1200}, won=True)
+    assert "<@100>" not in value
+    assert "<@101>" in value
+    assert "7** medals" in value
