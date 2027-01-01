@@ -6,6 +6,8 @@ left untouched.
 """
 from __future__ import annotations
 
+import re
+
 
 def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
     """Rewrite the longest spaced command-name match after a literal prefix.
@@ -17,19 +19,13 @@ def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
         return content
 
     body = content[len(prefix):]
-    tokens = body.strip().split()
-    if not tokens:
+    words = list(re.finditer(r"\\S+", body))
+    if not words:
         return content
 
     available = {str(name).casefold(): str(name) for name in command_names}
-    for end in range(len(tokens), 0, -1):
-        candidate = "".join(tokens[:end]).casefold()
-        registered = available.get(candidate)
+    for end in range(len(words), 0, -1):
+        registered = available.get("".join(word[0] for word in words[:end]).casefold())
         if registered is not None:
-            remainder = " ".join(tokens[end:])
-            rewritten = f"{prefix}{registered}"
-            if remainder:
-                rewritten += f" {remainder}"
-            return rewritten
-
+            return f"{prefix}{registered}{body[words[end - 1].end():]}"
     return content
