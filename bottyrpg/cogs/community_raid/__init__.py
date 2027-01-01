@@ -27,7 +27,7 @@ def calculate_player_damage(
 ) -> int:
     """Calculate Trial damage using half the bonus portion of the raid-stat multiplier."""
     base = 50 + max(0, attack) * 25 + max(0, defense) * 3 + max(0, level) * 2
-    trial_multiplier = 1 + (max(0.0, raid_multiplier) - 1) / 2
+    trial_multiplier = max(0.0, raid_multiplier) / 2
     return max(1, int(base * trial_multiplier * rng.uniform(0.9, 1.1)))
 
 
