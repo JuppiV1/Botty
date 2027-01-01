@@ -811,6 +811,13 @@ class Adventure(commands.Cog):
         quests_cog = self.bot.get_cog("Quests")
         if quests_cog:
             completed_quests = await quests_cog.record_adventure(ctx.author.id, num)
+            if completed_quests:
+                updated_xp = await self.bot.pool.fetchval(
+                    'SELECT xp FROM profile WHERE "user"=$1;', ctx.author.id
+                )
+                quest_level = int(rpgtools.xptolevel(updated_xp or 0))
+                if quest_level > new_level:
+                    await self.bot.process_levelup(ctx, quest_level, new_level)
             for quest_id, reward_gold, reward_xp in completed_quests:
                 await ctx.send(
                     f"🏆 **Quest #{quest_id} completed!** Bonus reward: "
