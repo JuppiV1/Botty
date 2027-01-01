@@ -546,6 +546,7 @@ async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
     if remaining > 0:
         await ctx.send(f"Give me {remaining:.0f}s before asking another AI question.")
         return
+    ai_request_times[ctx.author.id] = now
 
     target = member or ctx.author
     profile = await bot.pool.fetchrow(
@@ -572,7 +573,6 @@ async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
         f"Character data:\n{stats_context}"
     )
 
-    ai_request_times[ctx.author.id] = now
     try:
         async with ctx.typing():
             async with ai_semaphore:
