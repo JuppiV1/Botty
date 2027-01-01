@@ -164,6 +164,8 @@ class CommunityRaids(commands.Cog):
                 ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
                 ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
                 UPDATE botty_trials SET expires_at=created_at + INTERVAL '2 hours' WHERE expires_at IS NULL;
+                ALTER TABLE botty_trials ALTER COLUMN expires_at SET DEFAULT (NOW() + INTERVAL '2 hours');
+                ALTER TABLE botty_trials ALTER COLUMN expires_at SET NOT NULL;
                 CREATE TABLE IF NOT EXISTS botty_trial_participants (
                     trial_code VARCHAR(12) NOT NULL REFERENCES botty_trials(code) ON DELETE CASCADE,
                     user_id BIGINT NOT NULL,
