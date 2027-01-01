@@ -10,6 +10,7 @@ from bottyrpg.cogs.community_raid import (
     SHOP,
     CommunityRaids,
     calculate_player_damage,
+    build_final_contributions,
     resolve_trial_round,
 )
 
@@ -38,6 +39,14 @@ def test_trial_damage_uses_attack_defense_and_level():
 
 def test_trial_round_cannot_leave_negative_hp():
     assert resolve_trial_round(50, {1: 100, 2: 25}) == 0
+
+
+def test_final_trial_contributions_fit_discord_embed_field_limit():
+    contributions = {user_id: 100_000 - user_id for user_id in range(100, 130)}
+    value = build_final_contributions(contributions, won=True)
+    assert len(value) <= 1024
+    assert value.count("<@") <= 15
+    assert "medals" in value
 
 
 class FakeConn:
