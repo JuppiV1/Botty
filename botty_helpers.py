@@ -86,4 +86,4 @@ def build_rpg_roast_context(profile, equipped_items=()):
             continue
         items.append(f"{name} (damage {damage}, armor {armor})")
     lines.append("Equipped items: " + (", ".join(items[:6]) if items else "None"))
-    return "\\n".join(lines)
+    return "\n".join(lines)
