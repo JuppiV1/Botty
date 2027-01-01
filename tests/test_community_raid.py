@@ -92,3 +92,14 @@ def test_final_contributions_exclude_idle_players():
     assert "<@100>" not in value
     assert "<@101>" in value
     assert "7** medals" in value
+
+
+
+def test_trial_commands_have_short_aliases():
+    from bottyrpg.cogs.community_raid import CommunityRaids
+
+    assert "tm" in CommunityRaids.trial_stamina.aliases
+    assert "tk" in CommunityRaids.trial_kick.aliases
+    assert "tstart" in CommunityRaids.trial_start.aliases
+    assert "tj" in CommunityRaids.trial_join.aliases
+    assert "ta" in CommunityRaids.trial_attack.aliases
