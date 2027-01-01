@@ -362,7 +362,7 @@ class CommunityRaids(commands.Cog):
         async with self.bot.pool.acquire() as conn:
             async with conn.transaction():
                 locked = await conn.fetchrow(
-                    "SELECT * FROM botty_trials WHERE code=$1 AND status='active' FOR UPDATE;", code
+                    "SELECT * FROM botty_trials WHERE code=$1 AND status='active' AND expires_at > NOW() FOR UPDATE;", code
                 )
                 if not locked:
                     return False, "The boss has already been defeated.", None
@@ -563,10 +563,14 @@ class CommunityRaids(commands.Cog):
             return await ctx.send("This Trial has already started.")
         if await self._participant_count(code) == 0:
             return await ctx.send("At least one player must join before the Trial can start.")
-        await self.bot.pool.execute(
-            "UPDATE botty_trials SET started_at=NOW() WHERE code=$1 AND status='active' AND started_at IS NULL;",
+        started = await self.bot.pool.fetchval(
+            "UPDATE botty_trials SET started_at=NOW() "
+            "WHERE code=$1 AND status='active' AND expires_at > NOW() AND started_at IS NULL "
+            "RETURNING code;",
             code,
         )
+        if not started:
+            return await ctx.send("This Trial has expired or has already started.")
         await self._refresh_message(code)
         await ctx.send(f"⚔️ Trial `{code}` has started! The lobby is now locked.")
 
