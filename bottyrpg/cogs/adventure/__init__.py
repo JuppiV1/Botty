@@ -88,6 +88,17 @@ def adventure_duration(adventure_number: int) -> timedelta:
     return timedelta(minutes=30 * (adventure_number + 1))
 
 
+async def process_quest_levelup(bot, ctx, old_level: int) -> int:
+    """Apply RPG level-up rewards for XP granted by completed personal quests."""
+    updated_xp = await bot.pool.fetchval(
+        'SELECT xp FROM profile WHERE "user"=$1;', ctx.author.id
+    )
+    quest_level = int(rpgtools.xptolevel(updated_xp or 0))
+    if quest_level > old_level:
+        await bot.process_levelup(ctx, quest_level, old_level)
+    return quest_level
+
+
 class ActiveAdventureAction(Enum):
     MoveNorth = 0
     MoveEast = 1
@@ -817,12 +828,7 @@ class Adventure(commands.Cog):
         if quests_cog:
             completed_quests = await quests_cog.record_adventure(ctx.author.id, num)
             if completed_quests:
-                updated_xp = await self.bot.pool.fetchval(
-                    'SELECT xp FROM profile WHERE "user"=$1;', ctx.author.id
-                )
-                quest_level = int(rpgtools.xptolevel(updated_xp or 0))
-                if quest_level > new_level:
-                    await self.bot.process_levelup(ctx, quest_level, new_level)
+                await process_quest_levelup(self.bot, ctx, new_level)
             for quest_id, reward_gold, reward_xp in completed_quests:
                 await ctx.send(
                     f"🏆 **Quest #{quest_id} completed!** Bonus reward: "
