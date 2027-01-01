@@ -1,4 +1,4 @@
-name: BottyRPG checks
+name: Botty checks
 
 on:
   push:
@@ -13,9 +13,6 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - name: Install project and test dependencies
-        run: python -m pip install -e ".[dev]"
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
-      - name: Compile Python files
-        run: python -m compileall -q bottyrpg tests scripts
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q tests bottyrpg/tests
+      - run: python -m compileall -q discord_botty.py botty_help.py botty_helpers.py bottyrpg tests

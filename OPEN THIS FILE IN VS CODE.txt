@@ -1,5 +1,0 @@
-Open discord_botty.py in VS Code. Click the triangle Run Python File button at the top-right of the editor (the same button shown in your screenshot).
-
-The original filename in your uploaded project is discord_botty.py (with an underscore and a y), not discordbott.py.
-Keep your existing .env file in this Botty folder; it is not included in this ZIP because it contains secrets.
-Do not run bottyrpg\bottyrpg.py.

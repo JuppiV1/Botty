@@ -73,7 +73,7 @@ class ExternalSection:
         self.traviapi = data.get("traviapi", None)
         self.base_url = data.get("base_url", "")
         self.okapi_url = data.get("okapi_url", "http://localhost:3000")
-        self.proxy_url = data.get("proxy_url", None)
+        self.proxy_url = data.get("proxy_url") or None
         self.media_base_url = data.get("media_base_url", "")
         self.media_host = data.get("media_host", "0.0.0.0")
         self.media_port = data.get("media_port", 8099)
