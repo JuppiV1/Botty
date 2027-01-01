@@ -222,42 +222,42 @@ class CommunityRaids(commands.Cog):
 
     async def _run_trial_maintenance(self):
         """Expire two-hour Trials and publish empty waiting lobbies with under 45 minutes left."""
-            expired = await self.bot.pool.fetch(
-                "SELECT code, channel_id, message_id, boss_name FROM botty_trials "
-                "WHERE status='active' AND expires_at <= NOW();"
-            )
-            await self.bot.pool.execute(
-                "UPDATE botty_trials SET status='expired', ended_at=NOW() "
-                "WHERE status='active' AND expires_at <= NOW();"
-            )
-            for trial in expired:
-                if not trial["message_id"]:
-                    continue
-                channel = self.bot.get_channel(trial["channel_id"])
-                if channel is None:
-                    try:
-                        channel = await self.bot.fetch_channel(trial["channel_id"])
-                    except discord.HTTPException:
-                        continue
+        expired = await self.bot.pool.fetch(
+            "SELECT code, channel_id, message_id, boss_name FROM botty_trials "
+            "WHERE status='active' AND expires_at <= NOW();"
+        )
+        await self.bot.pool.execute(
+            "UPDATE botty_trials SET status='expired', ended_at=NOW() "
+            "WHERE status='active' AND expires_at <= NOW();"
+        )
+        for trial in expired:
+            if not trial["message_id"]:
+                continue
+            channel = self.bot.get_channel(trial["channel_id"])
+            if channel is None:
                 try:
-                    message = await channel.fetch_message(trial["message_id"])
-                    embed = discord.Embed(
-                        title=f"⌛ Trial Expired — {trial['boss_name']}",
-                        description=f"Trial `{trial['code']}` expired after two hours.",
-                        colour=discord.Colour.dark_grey(),
-                    )
-                    await message.edit(embed=embed, view=None)
+                    channel = await self.bot.fetch_channel(trial["channel_id"])
                 except discord.HTTPException:
                     continue
-            rows = await self.bot.pool.fetch(
-                "UPDATE botty_trials t SET is_public=TRUE, auto_public_done=TRUE "
-                "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
-                "AND t.auto_public_done=FALSE AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
-                "AND NOT EXISTS (SELECT 1 FROM botty_trial_participants p WHERE p.trial_code=t.code) "
-                "RETURNING t.code;"
-            )
-            for row in rows:
-                await self._refresh_message(row["code"])
+            try:
+                message = await channel.fetch_message(trial["message_id"])
+                embed = discord.Embed(
+                    title=f"⌛ Trial Expired — {trial['boss_name']}",
+                    description=f"Trial `{trial['code']}` expired after two hours.",
+                    colour=discord.Colour.dark_grey(),
+                )
+                await message.edit(embed=embed, view=None)
+            except discord.HTTPException:
+                continue
+        rows = await self.bot.pool.fetch(
+            "UPDATE botty_trials t SET is_public=TRUE, auto_public_done=TRUE "
+            "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
+            "AND t.auto_public_done=FALSE AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
+            "AND NOT EXISTS (SELECT 1 FROM botty_trial_participants p WHERE p.trial_code=t.code) "
+            "RETURNING t.code;"
+        )
+        for row in rows:
+            await self._refresh_message(row["code"])
 
     @trial_maintenance.before_loop
     async def before_trial_maintenance(self):
