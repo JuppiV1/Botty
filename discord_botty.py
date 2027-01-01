@@ -692,7 +692,20 @@ async def cooldown_status(ctx: commands.Context):
                     entries.append((command_name, int(ttl)))
             if int(cursor) == 0:
                 break
+        quest_seconds = await bot.pool.fetchval(
+            "SELECT GREATEST(0, FLOOR(EXTRACT(EPOCH FROM "
+            "(last_draw_at + INTERVAL '24 hours' - NOW())))::INT) "
+            "FROM botty_player_quest_draws WHERE user_id=$1;",
+            ctx.author.id,
+        )
+        if quest_seconds and quest_seconds > 0:
+            entries.append(("quest draw", int(quest_seconds)))
         # Also include in-process discord.py cooldown buckets, where available.
+        quest_draws = await bot.pool.execute("DELETE FROM botty_player_quest_draws;")
+        try:
+            cleared_quest_draws = int(quest_draws.rsplit(" ", 1)[-1])
+        except (AttributeError, ValueError):
+            cleared_quest_draws = 0
         for command in bot.walk_commands():
             buckets = getattr(command, "_buckets", None)
             cache = getattr(buckets, "_cache", None)
@@ -742,8 +755,9 @@ async def reset_all_cooldowns(ctx: commands.Context):
     ai_count = len(ai_request_times)
     ai_request_times.clear()
     await ctx.send(
-        f"🧹 Cooldowns reset. Removed **{cleared}** Redis cooldown(s), "
-        f"cleared local command buckets, and reset **{ai_count}** AI timer(s)."
+        f"🧹 Cooldowns reset. Removed **{cleared}** Redis cooldown(s) and "
+        f"**{cleared_quest_draws}** quest draw cooldown(s), cleared local command "
+        f"buckets, and reset **{ai_count}** AI timer(s)."
     )
 
 
