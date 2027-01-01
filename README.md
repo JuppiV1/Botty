@@ -89,7 +89,7 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | btrialspawn <name> <hp> [signup_minutes] | Open a cooperative Trial with a fixed signup window | owner |
 | btrialmedals | Check your Trial medal balance | everyone |
 | btrialshop | Browse the Trial medal shop | everyone |
-| btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone | Buy boosters with raid medals | everyone |
+| btrialbuy <time/luck/money> [amount] | Buy boosters with Trial medals | everyone |
 
 Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes. Community Trials let players join a shared boss through a timed signup button. Each Trial has at most 20 rounds, updates one battle message, and awards persistent Trial medals only on victory; medals can be spent on boosters in the Trial shop.
 
