@@ -665,7 +665,7 @@ async def on_command_error(ctx, error):
     raise error
 
 
-@bot.command(name="cd")
+@bot.command(name="cd", help="Show your active RPG, quest-draw, Discord command, and AI cooldowns. Usage: bcd.")
 async def cooldown_status(ctx: commands.Context):
     """Show your active personal and AI cooldowns."""
     def format_cooldown(seconds):
@@ -723,7 +723,7 @@ async def cooldown_status(ctx: commands.Context):
     ))
 
 
-@bot.command(name="resetcd")
+@bot.command(name="resetcd", help="Owner only: reset one player’s personal cooldowns. Usage: bresetcd [@member]. Defaults to your own cooldowns; other players are unaffected.")
 @commands.is_owner()
 async def reset_cooldowns(ctx: commands.Context, member: discord.Member = None):
     """Owner only: reset one player's personal cooldowns. Defaults to yourself."""
