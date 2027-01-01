@@ -16,7 +16,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from botty_helpers import clean_output, fix_mention, split_message
+from botty_helpers import build_rpg_roast_context, clean_output, fix_mention, split_message
 
 try:
     from bottyrpg.classes.bot import BottyRPGMixin
@@ -152,6 +152,7 @@ class Botty(*_BotBase):
         if BOTTYRPG_ENABLED:
             try:
                 await self.setup_bottyrpg()
+                await self.load_extension("bottyrpg.cogs.quests")
                 _set_command_tree_case_insensitive(self)
                 self.bottyrpg_ready = True
                 print('BottyRPG module loaded.')
@@ -238,12 +239,13 @@ def get_mode(user_id=None):
     return current_mode
 
 
-async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
+async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE, save_history=True):
     """Send prompts directly to the local Ollama instance and handle tokens."""
     global last_token_stats
     history = user_memory[(user_id, mode)]
     messages = [{"role": "system", "content": MODES[mode]["prompt"]}]
-    messages.extend(list(history))
+    if save_history:
+        messages.extend(list(history))
     
     if current_thinking_level == "off":
         messages.append({"role": "system", "content": "Respond directly without any internal thinking steps."})
@@ -300,7 +302,7 @@ async def ask_ollama(question, user_id, user_name, mode=DEFAULT_MODE):
     raw_answer = data.get("message", {}).get("content", "")
     answer = clean_output(raw_answer)
 
-    if answer:
+    if answer and save_history:
         history.append({"role": "user", "content": f"{user_name}: {question}"})
         history.append({"role": "assistant", "content": answer})
         
@@ -522,6 +524,71 @@ async def ai_command(ctx: commands.Context, state: str = None):
         await ctx.send(f"Use `{P}ai on`, `{P}ai off`, or just `{P}ai` to toggle.", ephemeral=True)
         return
     await ctx.send(f"🤖 AI replies are now **{'ON' if ai_enabled else 'OFF'}**.")
+
+
+@bot.hybrid_command(name="roast", description="Let Botty roast an RPG character using their real stats.")
+@app_commands.describe(member="The player to roast (defaults to you).")
+async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
+    """Generate a playful roast grounded in a player's actual BottyRPG profile."""
+    if not BOTTYRPG_ENABLED or not getattr(bot, "bottyrpg_ready", False):
+        await ctx.send("BottyRPG is not available right now.")
+        return
+    if not ai_enabled:
+        await ctx.send("AI replies are currently disabled. Ask an admin to enable them with the AI command.")
+        return
+
+    if TARGET_CHANNEL_ID and ctx.guild:
+        if (not GUILD_ID or ctx.guild.id == GUILD_ID) and ctx.channel.id != TARGET_CHANNEL_ID:
+            await ctx.send(f"Use AI commands in <#{TARGET_CHANNEL_ID}>.")
+            return
+    now = time.monotonic()
+    remaining = AI_USER_COOLDOWN_SECONDS - (now - ai_request_times.get(ctx.author.id, 0.0))
+    if remaining > 0:
+        await ctx.send(f"Give me {remaining:.0f}s before asking another AI question.")
+        return
+    ai_request_times[ctx.author.id] = now
+
+    target = member or ctx.author
+    profile = await bot.pool.fetchrow(
+        'SELECT name, money, xp, pvpwins, deaths, completed, "class", race, god '
+        'FROM profile WHERE "user"=$1;',
+        target.id,
+    )
+    if profile is None:
+        await ctx.send(f"{target.mention} doesn't have a BottyRPG profile yet.")
+        return
+
+    equipped_items = await bot.pool.fetch(
+        'SELECT a.damage, a.armor FROM inventory i '
+        'JOIN allitems a ON a.id=i.item '
+        'WHERE a.owner=$1 AND i.equipped=TRUE ORDER BY a.name LIMIT 6;',
+        target.id,
+    )
+    stats_context = build_rpg_roast_context(profile, equipped_items)
+    question = (
+        "Write a short, funny, mildly savage roast of this BottyRPG character. "
+        "Use the supplied game stats as factual material, make one or two specific observations, "
+        "and do not invent stats or claim the player did things not shown. "
+        "Keep it friendly enough for a game server.\n\n"
+        f"Character data:\n{stats_context}"
+    )
+
+    try:
+        async with ctx.typing():
+            async with ai_semaphore:
+                answer = await ask_ollama(
+                    question, ctx.author.id, target.display_name,
+                    mode="chat", save_history=False,
+                )
+    except Exception as error:
+        import traceback
+        print(f"ROAST OLLAMA ERROR: {type(error).__name__}: {error}")
+        traceback.print_exc()
+        answer = None
+    if answer:
+        await ctx.reply(f"🎭 **{target.display_name}'s RPG roast**\n{answer}")
+    else:
+        await ctx.send("Ollama didn't return a roast. Check that your local model is running.")
 
 
 @bot.hybrid_command(name="status", description="Check if your chat mode is currently active.")

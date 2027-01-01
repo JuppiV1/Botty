@@ -83,6 +83,22 @@ DIRECTION = Literal["n", "e", "s", "w"]
 ALL_DIRECTIONS: set[DIRECTION] = {"n", "e", "s", "w"}
 
 
+def adventure_duration(adventure_number: int) -> timedelta:
+    """One hour at difficulty 1, scaling to 15.5 hours at difficulty 30."""
+    return timedelta(minutes=30 * (adventure_number + 1))
+
+
+async def process_quest_levelup(bot, ctx, old_level: int) -> int:
+    """Apply RPG level-up rewards for XP granted by completed personal quests."""
+    updated_xp = await bot.pool.fetchval(
+        'SELECT xp FROM profile WHERE "user"=$1;', ctx.author.id
+    )
+    quest_level = int(rpgtools.xptolevel(updated_xp or 0))
+    if quest_level > old_level:
+        await bot.process_levelup(ctx, quest_level, old_level)
+    return quest_level
+
+
 class ActiveAdventureAction(Enum):
     MoveNorth = 0
     MoveEast = 1
@@ -533,7 +549,7 @@ class Adventure(commands.Cog):
             """`<adventure_number>` - a whole number from 1 to 30
 
             Send your character on an adventure with the difficulty `<adventure_number>`.
-            The adventure will take `<adventure_number>` hours if no time booster is used, and half as long if a time booster is used.
+            Base duration is 30 minutes plus 30 minutes per difficulty level (1 hour at difficulty 1, 15.5 hours at difficulty 30), before reductions and boosters.
 
             If you are in an alliance which owns a city with adventure buildings, your adventure time will be reduced by the adventure building level in %.
             Donators' time will also be reduced:
@@ -549,7 +565,7 @@ class Adventure(commands.Cog):
                     level=adventure_number
                 )
             )
-        time = timedelta(hours=adventure_number)
+        time = adventure_duration(adventure_number)
 
         if buildings := await self.bot.get_city_buildings(ctx.character_data["guild"]):
             time -= time * (buildings["adventure_building"] / 100)
@@ -807,6 +823,17 @@ class Adventure(commands.Cog):
 
             if current_level != new_level:
                 await self.bot.process_levelup(ctx, new_level, current_level)
+
+        quests_cog = self.bot.get_cog("Quests")
+        if quests_cog:
+            completed_quests = await quests_cog.record_adventure(ctx.author.id, num)
+            if completed_quests:
+                await process_quest_levelup(self.bot, ctx, new_level)
+            for quest_id, reward_gold, reward_xp in completed_quests:
+                await ctx.send(
+                    f"🏆 **Quest #{quest_id} completed!** Bonus reward: "
+                    f"**{reward_gold:,} gold** and **{reward_xp:,} XP**."
+                )
 
     @has_char()
     @has_adventure()

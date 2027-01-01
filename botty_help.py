@@ -33,7 +33,7 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "label": "Botty – Chat",
         "emoji": "💬",
         "description": "Talk to the AI. Mention me, or turn on continuous chat.",
-        "commands": ["con", "coff", "status", "about", "help"],
+        "commands": ["con", "coff", "roast", "status", "about", "help"],
     },
     "admin": {
         "label": "Botty – Admin & Owner",

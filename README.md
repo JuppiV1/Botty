@@ -71,6 +71,10 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 |---|---|---|
 | bhelp | Browse Botty and RPG commands | everyone |
 | bcon / bcoff | Toggle no-mention chat | everyone |
+| broast [@member] | Roast a player using BottyRPG stats (10-second AI cooldown; channel restriction applies) | everyone |
+| bquest | Draw a personal ranked quest (24-hour draw cooldown; max 2 active quests) | everyone |
+| bquests | View active quests and progress | everyone |
+| bquestabandon <quest_id> | Abandon an active quest (does not reset draw cooldown) | everyone |
 | bmode chat / bmode help | Change global AI mode | owner |
 | bai on / bai off | Toggle AI replies | owner |
 | bstatus | Show bot status | everyone |
@@ -81,7 +85,7 @@ Okapi uses gelbpunkt/okapi:latest on localhost port 3000 and mounts okapi/config
 | babout | Show Botty info | everyone |
 | bshutdown | Shut down | owner |
 
-Mention Botty to address it directly. No-mention chat is per-user opt-in.
+Mention Botty to address it directly. No-mention chat is per-user opt-in. Quest progress is earned only from successful completed adventures at the required difficulty; rewards are granted once when a quest completes.
 
 ## Troubleshooting
 

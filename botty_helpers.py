@@ -48,3 +48,38 @@ def split_message(text, limit=1900):
             open_lang = None
         chunks.append(body)
     return chunks
+
+
+def build_rpg_roast_context(profile, equipped_items=()):
+    """Format trusted, structured BottyRPG fields for the AI roast feature."""
+    def value(row, key, default="unknown"):
+        try:
+            result = row[key]
+        except (KeyError, TypeError):
+            result = default
+        return default if result is None else result
+
+    classes = value(profile, "class", ())
+    if isinstance(classes, str):
+        classes = [classes]
+    classes_text = ", ".join(str(item) for item in classes if item) or "No Class"
+    race = str(value(profile, "race"))
+    god = str(value(profile, "god", "None") or "None")
+    lines = [
+        f"XP: {value(profile, 'xp', 0)}",
+        f"Money: {value(profile, 'money', 0)}",
+        f"PvP wins: {value(profile, 'pvpwins', 0)}",
+        f"Deaths: {value(profile, 'deaths', 0)}",
+        f"Completed adventures: {value(profile, 'completed', 0)}",
+        f"Race: {race[:40]}",
+        f"Class: {classes_text[:120]}",
+        f"God: {god[:40]}",
+    ]
+
+    gear = list(equipped_items or ())[:6]
+    total_damage = sum(float(item["damage"] or 0) for item in gear)
+    total_armor = sum(float(item["armor"] or 0) for item in gear)
+    lines.append(f"Equipped item count: {len(gear)}")
+    lines.append(f"Total equipped damage: {total_damage:g}")
+    lines.append(f"Total equipped armor: {total_armor:g}")
+    return "\n".join(lines)
