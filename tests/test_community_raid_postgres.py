@@ -52,6 +52,25 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                 assert {"started_at", "expires_at", "auto_public_done"} <= {
                     row["column_name"] for row in trial_columns
                 }
+                await conn.execute(
+                    "INSERT INTO botty_trials "
+                    "(code, guild_id, channel_id, creator_id, boss_name, boss_level, max_hp, current_hp) "
+                    "VALUES ('KICKTEST', 1, 1, 9000, 'Test Boss', 1, 100, 100)"
+                )
+                await conn.execute(
+                    "INSERT INTO botty_trial_participants (trial_code, user_id) VALUES ('KICKTEST', 9001)"
+                )
+                await conn.execute(
+                    "DELETE FROM botty_trial_participants WHERE trial_code='KICKTEST' AND user_id=9001"
+                )
+                await conn.execute(
+                    "INSERT INTO botty_trial_kicked_participants (trial_code, user_id) "
+                    "VALUES ('KICKTEST', 9001)"
+                )
+                assert await conn.fetchval(
+                    "SELECT 1 FROM botty_trial_kicked_participants "
+                    "WHERE trial_code='KICKTEST' AND user_id=9001"
+                ) == 1
                 # Simultaneous first attacks must create one stamina row,
                 # then serialize their decrements under SELECT FOR UPDATE.
                 async def spend_stamina():
