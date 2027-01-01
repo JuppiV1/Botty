@@ -1,4 +1,5 @@
 """Persistent stamina-based cooperative Trials, separate from BottyRPG raids."""
+import logging
 import random
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,6 +12,8 @@ SHOP = {
     "luck": {"price": 20, "column": "luck_booster", "label": "Luck Booster"},
     "money": {"price": 25, "column": "money_booster", "label": "Money Booster"},
 }
+logger = logging.getLogger(__name__)
+
 MAX_STAMINA = 5
 STAMINA_REGEN_SECONDS = 600
 STAMINA_COST = 1
@@ -180,6 +183,12 @@ class CommunityRaids(commands.Cog):
                     stamina INTEGER NOT NULL DEFAULT 5 CHECK (stamina BETWEEN 0 AND 5),
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
+                CREATE TABLE IF NOT EXISTS botty_trial_kicked_participants (
+                    trial_code VARCHAR(12) NOT NULL REFERENCES botty_trials(code) ON DELETE CASCADE,
+                    user_id BIGINT NOT NULL,
+                    kicked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY (trial_code, user_id)
+                );
                 CREATE TABLE IF NOT EXISTS botty_trial_spawn_cooldowns (
                     user_id BIGINT PRIMARY KEY,
                     next_spawn_at TIMESTAMPTZ NOT NULL
@@ -205,43 +214,50 @@ class CommunityRaids(commands.Cog):
 
     @tasks.loop(seconds=60)
     async def trial_maintenance(self):
+        """Run maintenance defensively; one transient DB/API failure must not kill the loop."""
+        try:
+            await self._run_trial_maintenance()
+        except Exception:
+            logger.exception("Trial maintenance iteration failed; the next scheduled run will retry.")
+
+    async def _run_trial_maintenance(self):
         """Expire two-hour Trials and publish empty waiting lobbies with under 45 minutes left."""
-        expired = await self.bot.pool.fetch(
-            "SELECT code, channel_id, message_id, boss_name FROM botty_trials "
-            "WHERE status='active' AND expires_at <= NOW();"
-        )
-        await self.bot.pool.execute(
-            "UPDATE botty_trials SET status='expired', ended_at=NOW() "
-            "WHERE status='active' AND expires_at <= NOW();"
-        )
-        for trial in expired:
-            if not trial["message_id"]:
-                continue
-            channel = self.bot.get_channel(trial["channel_id"])
-            if channel is None:
+            expired = await self.bot.pool.fetch(
+                "SELECT code, channel_id, message_id, boss_name FROM botty_trials "
+                "WHERE status='active' AND expires_at <= NOW();"
+            )
+            await self.bot.pool.execute(
+                "UPDATE botty_trials SET status='expired', ended_at=NOW() "
+                "WHERE status='active' AND expires_at <= NOW();"
+            )
+            for trial in expired:
+                if not trial["message_id"]:
+                    continue
+                channel = self.bot.get_channel(trial["channel_id"])
+                if channel is None:
+                    try:
+                        channel = await self.bot.fetch_channel(trial["channel_id"])
+                    except discord.HTTPException:
+                        continue
                 try:
-                    channel = await self.bot.fetch_channel(trial["channel_id"])
+                    message = await channel.fetch_message(trial["message_id"])
+                    embed = discord.Embed(
+                        title=f"⌛ Trial Expired — {trial['boss_name']}",
+                        description=f"Trial `{trial['code']}` expired after two hours.",
+                        colour=discord.Colour.dark_grey(),
+                    )
+                    await message.edit(embed=embed, view=None)
                 except discord.HTTPException:
                     continue
-            try:
-                message = await channel.fetch_message(trial["message_id"])
-                embed = discord.Embed(
-                    title=f"⌛ Trial Expired — {trial['boss_name']}",
-                    description=f"Trial `{trial['code']}` expired after two hours.",
-                    colour=discord.Colour.dark_grey(),
-                )
-                await message.edit(embed=embed, view=None)
-            except discord.HTTPException:
-                continue
-        rows = await self.bot.pool.fetch(
-            "UPDATE botty_trials t SET is_public=TRUE, auto_public_done=TRUE "
-            "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
-            "AND t.auto_public_done=FALSE AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
-            "AND NOT EXISTS (SELECT 1 FROM botty_trial_participants p WHERE p.trial_code=t.code) "
-            "RETURNING t.code;"
-        )
-        for row in rows:
-            await self._refresh_message(row["code"])
+            rows = await self.bot.pool.fetch(
+                "UPDATE botty_trials t SET is_public=TRUE, auto_public_done=TRUE "
+                "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
+                "AND t.auto_public_done=FALSE AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
+                "AND NOT EXISTS (SELECT 1 FROM botty_trial_participants p WHERE p.trial_code=t.code) "
+                "RETURNING t.code;"
+            )
+            for row in rows:
+                await self._refresh_message(row["code"])
 
     @trial_maintenance.before_loop
     async def before_trial_maintenance(self):
@@ -304,6 +320,12 @@ class CommunityRaids(commands.Cog):
                     return False, "That Trial has ended."
                 if locked["started_at"] is not None:
                     return False, "This Trial has already started; its lobby is locked."
+                kicked = await conn.fetchval(
+                    "SELECT 1 FROM botty_trial_kicked_participants WHERE trial_code=$1 AND user_id=$2;",
+                    code, user.id,
+                )
+                if kicked:
+                    return False, "The Trial Lead kicked you from this Trial; you cannot rejoin it."
                 existing = await conn.fetchval(
                     "SELECT 1 FROM botty_trial_participants WHERE trial_code=$1 AND user_id=$2;",
                     code, user.id,
@@ -322,8 +344,10 @@ class CommunityRaids(commands.Cog):
         return True, "You joined the Trial. Use btrialattack to attack the boss!"
 
     async def _interaction_join(self, interaction, code):
+        # Acknowledge the component immediately; DB work and message refresh can exceed 3 seconds.
+        await interaction.response.defer(ephemeral=True)
         ok, message = await self._join(interaction.user, code)
-        await interaction.response.send_message(message, ephemeral=True)
+        await interaction.followup.send(message, ephemeral=True)
         if ok:
             await self._refresh_message(code)
 
@@ -368,19 +392,19 @@ class CommunityRaids(commands.Cog):
                     return False, "The boss has already been defeated.", None
                 if locked["started_at"] is None:
                     return False, "The Trial has not started yet. The Trial Lead must use btrialstart.", None
+                # Materialize the row before locking it. SELECT FOR UPDATE cannot lock a
+                # missing row, so two first-time attacks could otherwise both spend stamina.
+                await conn.execute(
+                    "INSERT INTO botty_trial_stamina (user_id, stamina) VALUES ($1, $2) "
+                    "ON CONFLICT (user_id) DO NOTHING;",
+                    user.id, MAX_STAMINA,
+                )
                 stamina = await conn.fetchrow(
                     "SELECT stamina, updated_at FROM botty_trial_stamina WHERE user_id=$1 FOR UPDATE;",
                     user.id,
                 )
                 now = datetime.now(timezone.utc)
-                if stamina is None:
-                    current, updated = MAX_STAMINA, now
-                    await conn.execute(
-                        "INSERT INTO botty_trial_stamina (user_id, stamina, updated_at) VALUES ($1, $2, $3);",
-                        user.id, current, updated,
-                    )
-                else:
-                    current, updated = stamina_after_regen(stamina["stamina"], stamina["updated_at"], now)
+                current, updated = stamina_after_regen(stamina["stamina"], stamina["updated_at"], now)
                 if current < STAMINA_COST:
                     wait = STAMINA_REGEN_SECONDS - int((now - updated).total_seconds())
                     return False, f"You're out of stamina. Next stamina in about {max(1, (wait + 59)//60)} minute(s).", current
@@ -420,10 +444,12 @@ class CommunityRaids(commands.Cog):
         return True, f"⚔️ You dealt **{damage:,}** damage. Boss HP: **{current_hp:,}**. Stamina: **{current - STAMINA_COST}/{MAX_STAMINA}**.", current - STAMINA_COST
 
     async def _interaction_attack(self, interaction, code):
+        # Acknowledge the component immediately; combat includes several DB round trips.
+        await interaction.response.defer(ephemeral=True)
         ok, message, _ = await self._attack(interaction.user, code)
-        await interaction.response.send_message(message, ephemeral=True)
+        await interaction.followup.send(message, ephemeral=True)
         await self._refresh_message(code)
-        if "final blow" in message:
+        if ok and "final blow" in message:
             await self._post_victory(code)
 
     async def _post_victory(self, code):
@@ -574,26 +600,36 @@ class CommunityRaids(commands.Cog):
         await self._refresh_message(code)
         await ctx.send(f"⚔️ Trial `{code}` has started! The lobby is now locked.")
 
-    @commands.command(name="trialkick", aliases=["tk"], help="Remove a player from your waiting Trial. Usage: btrialkick <id> @member.")
+    @commands.command(name="trialkick", aliases=["tk"], help="Remove and block a player from your waiting Trial. Usage: btrialkick <id> @member.")
     async def trial_kick(self, ctx, code: str, member: discord.Member):
         code = code.upper()
-        trial = await self._trial(code)
-        if not trial:
-            return await ctx.send("That Trial does not exist or has expired.")
-        if trial["creator_id"] != ctx.author.id and not await self.bot.is_owner(ctx.author):
-            return await ctx.send("Only the Trial Lead or bot owner can kick players.")
-        if trial["started_at"] is not None:
-            return await ctx.send("The Trial has started; its lobby is locked.")
-        if member.id == trial["creator_id"]:
-            return await ctx.send("The Trial Lead cannot be kicked.")
-        result = await self.bot.pool.execute(
-            "DELETE FROM botty_trial_participants WHERE trial_code=$1 AND user_id=$2;",
-            code, member.id,
-        )
-        if result.endswith(" 0"):
-            return await ctx.send("That player is not in this Trial.")
+        async with self.bot.pool.acquire() as conn:
+            async with conn.transaction():
+                trial = await conn.fetchrow(
+                    "SELECT * FROM botty_trials WHERE code=$1 AND status='active' AND expires_at > NOW() FOR UPDATE;",
+                    code,
+                )
+                if not trial:
+                    return await ctx.send("That Trial does not exist or has expired.")
+                if trial["creator_id"] != ctx.author.id and not await self.bot.is_owner(ctx.author):
+                    return await ctx.send("Only the Trial Lead or bot owner can kick players.")
+                if trial["started_at"] is not None:
+                    return await ctx.send("The Trial has started; its lobby is locked.")
+                if member.id == trial["creator_id"]:
+                    return await ctx.send("The Trial Lead cannot be kicked.")
+                result = await conn.execute(
+                    "DELETE FROM botty_trial_participants WHERE trial_code=$1 AND user_id=$2;",
+                    code, member.id,
+                )
+                if result.endswith(" 0"):
+                    return await ctx.send("That player is not in this Trial.")
+                await conn.execute(
+                    "INSERT INTO botty_trial_kicked_participants (trial_code, user_id) VALUES ($1, $2) "
+                    "ON CONFLICT (trial_code, user_id) DO NOTHING;",
+                    code, member.id,
+                )
         await self._refresh_message(code)
-        await ctx.send(f"Removed {member.mention} from Trial `{code}`.")
+        await ctx.send(f"Removed {member.mention} from Trial `{code}` and blocked them from rejoining.")
 
     @commands.command(name="trialattack", aliases=["ta"], help="Spend one stamina to attack a joined Trial. Usage: btrialattack <id>.")
     async def trial_attack(self, ctx, code: str):
