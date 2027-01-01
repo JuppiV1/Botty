@@ -1,0 +1,18 @@
+[
+  {
+    "god": "God of Jupiter",
+    "name": "Cyclone Of Diamond",
+    "description": "An enemy found on Jupiter, made entirely out of diamonds.",
+    "hp": 12000,
+    "attack": 50,
+    "defense": 10,
+    "enabled": true,
+    "rewards": [
+      {
+        "name": "Diamond Fragment",
+        "value": 50000,
+        "chance": 25.0
+      }
+    ]
+  }
+]

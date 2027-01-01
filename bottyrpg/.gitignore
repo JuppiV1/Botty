@@ -1,0 +1,16 @@
+application.yml
+commands.txt
+/config.toml
+/config.json
+__pycache__
+*.pyc
+nohup.out
+.vs
+.vscode
+cogs/__pycache__
+venv
+.mypy_cache
+application.yml
+
+# User-uploaded and generated image cache (persistent runtime data)
+uploads/

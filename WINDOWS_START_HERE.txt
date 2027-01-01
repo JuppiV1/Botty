@@ -1,0 +1,17 @@
+BOTTY — WINDOWS STARTUP
+=======================
+
+Start the integrated Botty application from this folder with:
+
+    py -3.12 discord_botty.py
+
+Do NOT run bottyrpg\bottyrpg.py or bottyrpg\launcher.py. Those are unused
+upstream multi-cluster launchers and require uvloop, which is not supported
+on native Windows. The integrated Botty application is discord_botty.py.
+
+Keep your existing Docker containers and volumes. Do not run `docker compose
+down -v` or delete Docker volumes as part of normal startup.
+
+Before starting, make sure your local .env file exists and contains your
+DISCORD_BOT_TOKEN and the settings you already use. A private .env file is
+intentionally not included in this cleaned archive.
