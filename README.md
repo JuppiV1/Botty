@@ -1,5 +1,7 @@
 # Botty
 
+The integrated RPG game is derived from [IdleRPG](https://github.com/Gelbpunkt/IdleRPG) by Gelbpunkt and contributors. Its source retains the original copyright notices and is licensed under AGPL-3.0; see [LICENSE](LICENSE).
+
 Botty is a Discord bot with a sarcastic chat personality, practical AI help mode, and an integrated RPG game. AI replies use a local Ollama server.
 
 ## Requirements
@@ -90,4 +92,4 @@ Mention Botty to address it directly. No-mention chat is per-user opt-in.
 
 ## Credits and license
 
-The integrated RPG game is derived from IdleRPG by Gelbpunkt and contributors. RPG source retains original copyright headers and AGPL-3.0 terms; see bottyrpg/LICENSE.
+The integrated RPG game is derived from IdleRPG by Gelbpunkt and contributors. RPG source retains original copyright headers and AGPL-3.0 terms.
