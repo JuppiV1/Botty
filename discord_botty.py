@@ -152,6 +152,7 @@ class Botty(*_BotBase):
         if BOTTYRPG_ENABLED:
             try:
                 await self.setup_bottyrpg()
+                await self.load_extension("bottyrpg.cogs.quests")
                 _set_command_tree_case_insensitive(self)
                 self.bottyrpg_ready = True
                 print('BottyRPG module loaded.')
