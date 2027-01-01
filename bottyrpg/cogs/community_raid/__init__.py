@@ -216,6 +216,11 @@ class CommunityRaids(commands.Cog):
             return await ctx.send("Choose time, luck, or money, and an amount from 1 to 100.")
         offer = SHOP[item]
         cost = offer["price"] * amount
+        profile_exists = await self.bot.pool.fetchval(
+            'SELECT 1 FROM profile WHERE "user"=$1;', ctx.author.id
+        )
+        if not profile_exists:
+            return await ctx.send("You need a BottyRPG character to use the raid shop.")
         async with self.bot.pool.acquire() as conn:
             async with conn.transaction():
                 row = await conn.fetchrow(
@@ -229,8 +234,6 @@ class CommunityRaids(commands.Cog):
                     f'UPDATE profile SET "{offer["column"]}"="{offer["column"]}"+$1 WHERE "user"=$2;',
                     amount, ctx.author.id,
                 )
-                if updated.endswith(" 0"):
-                    raise RuntimeError("Raid shop buyer has no BottyRPG profile.")
         await ctx.send(f"Purchased **{amount}x {offer['label']}** for **{cost}** raid medals.")
 
 
