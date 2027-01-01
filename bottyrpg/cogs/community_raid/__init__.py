@@ -24,6 +24,19 @@ def resolve_trial_round(hp: int, damage_by_player: dict[int, int]) -> int:
     return max(0, hp - sum(damage_by_player.values()))
 
 
+def build_final_contributions(total_damage: dict[int, int], won: bool) -> str:
+    """Build a Discord-safe results field for the 15 highest contributors."""
+    lines = []
+    for user_id, damage in sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:15]:
+        line = f"<@{user_id}> — **{damage:,}** damage"
+        if won:
+            line += f" · **{max(1, min(100, 5 + damage // 500))}** medals"
+        lines.append(line)
+    value = "\n".join(lines) or "No contributions recorded."
+    return value[:1024]
+
+
+
 class TrialJoinView(discord.ui.View):
     """Persistent-through-signup button; deadline is controlled by the Trial task."""
 
@@ -94,7 +107,7 @@ class CommunityRaids(commands.Cog):
         if self.trial_task and not self.trial_task.done():
             self.trial_task.cancel()
 
-    @commands.command(name="trialspawn")
+    @commands.command(name="trialspawn", help="Owner only: open a timed cooperative Trial. Usage: btrialspawn <name> <hp> [signup_minutes] (1–30 minutes; default 5).")
     @commands.is_owner()
     async def trial_spawn(self, ctx, boss_name: str, hp: int, signup_minutes: int = 5):
         """Owner only: spawn a Trial. Usage: btrialspawn <name> <hp> [signup_minutes]."""
@@ -231,11 +244,7 @@ class CommunityRaids(commands.Cog):
             result = discord.Embed(title=title, description=summary, colour=discord.Colour.gold() if won else discord.Colour.dark_red())
             result.add_field(
                 name="Final contributions",
-                value="\n".join(
-                    f"<@{uid}> — **{damage:,}** damage" +
-                    (f" · **{max(1, min(100, 5 + damage // 500))}** medals" if won else "")
-                    for uid, damage in sorted(total_damage.items(), key=lambda pair: pair[1], reverse=True)[:15]
-                ) or "No contributions recorded.",
+                value=build_final_contributions(total_damage, won),
                 inline=False,
             )
             await message.edit(embed=result, view=view)
@@ -250,7 +259,7 @@ class CommunityRaids(commands.Cog):
             self.active_trial_id = None
             self.trial_task = None
 
-    @commands.command(name="trialmedals")
+    @commands.command(name="trialmedals", help="Show your current Trial medal balance.")
     async def trial_medals(self, ctx):
         """Show your Trial medal balance."""
         medals = await self.bot.pool.fetchval(
@@ -258,7 +267,7 @@ class CommunityRaids(commands.Cog):
         ) or 0
         await ctx.send(f"🏅 {ctx.author.mention}, you have **{medals:,} Trial medals**.")
 
-    @commands.command(name="trialshop")
+    @commands.command(name="trialshop", help="Browse boosters available in the Trial medal shop.")
     async def trial_shop(self, ctx):
         """Browse the Trial medal shop."""
         embed = discord.Embed(title="🏅 Trial Shop", colour=discord.Colour.gold())
@@ -272,7 +281,7 @@ class CommunityRaids(commands.Cog):
         embed.set_footer(text=f"Your balance: {balance} medals")
         await ctx.send(embed=embed)
 
-    @commands.command(name="trialbuy")
+    @commands.command(name="trialbuy", help="Spend Trial medals on boosters. Usage: btrialbuy <time|luck|money> [amount].")
     async def trial_buy(self, ctx, item: str, amount: int = 1):
         """Buy boosters with Trial medals. Usage: btrialbuy <time|luck|money> [amount]."""
         item = item.lower()
