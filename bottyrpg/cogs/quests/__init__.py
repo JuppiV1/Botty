@@ -1,5 +1,6 @@
 """Personal, rank-based BottyRPG quests with verified adventure progress."""
 import random
+from datetime import timedelta
 import discord
 from discord.ext import commands
 
@@ -14,6 +15,7 @@ RANK_DATA = {row[0]: row for row in RANKS}
 QUEST_NAMES = ("The Road of the Tested", "A Contract Written in Steel",
                "The Long March", "Echoes of the Forgotten",
                "The Guildless Challenge", "A Trial Worth Remembering")
+DRAW_COOLDOWN = timedelta(hours=24)
 RANK_EMOJI = {"F":"⚪","E":"🟢","D":"🔵","C":"🟣","B":"🟠",
               "A":"🔴","S":"🌟","SS":"💎","SSS":"👑","Z":"☄️"}
 
@@ -43,6 +45,10 @@ class Quests(commands.Cog, name="Quests"):
             );
             CREATE INDEX IF NOT EXISTS botty_player_quests_active_idx
                 ON botty_player_quests(user_id, created_at DESC) WHERE status='active';
+            CREATE TABLE IF NOT EXISTS botty_player_quest_draws (
+                user_id BIGINT PRIMARY KEY REFERENCES profile("user") ON DELETE CASCADE,
+                last_draw_at TIMESTAMPTZ NOT NULL
+            );
         """)
 
     @staticmethod
@@ -63,6 +69,19 @@ class Quests(commands.Cog, name="Quests"):
         async with self.bot.pool.acquire() as conn:
             async with conn.transaction():
                 await conn.fetchrow('SELECT "user" FROM profile WHERE "user"=$1 FOR UPDATE;', ctx.author.id)
+                last_draw = await conn.fetchval(
+                    "SELECT last_draw_at FROM botty_player_quest_draws WHERE user_id=$1 FOR UPDATE;",
+                    ctx.author.id,
+                )
+                if last_draw is not None:
+                    remaining = DRAW_COOLDOWN - (discord.utils.utcnow() - last_draw)
+                    if remaining.total_seconds() > 0:
+                        hours, remainder = divmod(int(remaining.total_seconds()), 3600)
+                        minutes = remainder // 60
+                        return await ctx.send(
+                            f"You can draw another quest in **{hours}h {minutes}m**. "
+                            "Abandoning a quest does not reset this cooldown."
+                        )
                 active = await conn.fetchval(
                     "SELECT COUNT(*) FROM botty_player_quests WHERE user_id=$1 AND status='active';",
                     ctx.author.id)
@@ -81,6 +100,11 @@ class Quests(commands.Cog, name="Quests"):
                         (user_id, rank, title, min_level, min_difficulty, target_count, reward_gold, reward_xp)
                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id;
                 """, ctx.author.id, rank, title, required_level, difficulty, count, gold, xp)
+                await conn.execute("""
+                    INSERT INTO botty_player_quest_draws (user_id, last_draw_at)
+                    VALUES ($1, NOW())
+                    ON CONFLICT (user_id) DO UPDATE SET last_draw_at=EXCLUDED.last_draw_at;
+                """, ctx.author.id)
         await ctx.send(
             f"{RANK_EMOJI[rank]} **{rank}-Rank Quest #{quest_id}: {title}**\n"
             f"Complete **{count}** successful adventure(s) at difficulty **{difficulty}+** "
