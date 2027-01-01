@@ -315,7 +315,10 @@ class CommunityRaids(commands.Cog):
                         code,
                     )
                     for row in rows:
-                        reward = max(1, min(100, 5 + row["damage"] // 500))
+                        # Joining alone is not a contribution and must never earn medals.
+                        if row["damage"] <= 0:
+                            continue
+                        reward = min(100, 5 + row["damage"] // 500)
                         await conn.execute(
                             "INSERT INTO botty_raid_medals (user_id, medals) VALUES ($1, $2) "
                             "ON CONFLICT (user_id) DO UPDATE SET medals=botty_raid_medals.medals+EXCLUDED.medals;",
@@ -355,7 +358,7 @@ class CommunityRaids(commands.Cog):
             except discord.HTTPException:
                 pass
 
-    @commands.command(name="trialspawn", help="Spawn a random-level Trial boss. Everyone has a 2-hour cooldown. Usage: btrialspawn [max_players] (owner may set 1–100; default 10).")
+    @commands.command(name="trialspawn", aliases=["tsp"], help="Spawn a random-level Trial boss. Everyone has a 2-hour cooldown. Usage: btrialspawn [max_players] (owner may set 1–100; default 10).")
     async def trial_spawn(self, ctx, max_players: int | None = None):
         """Spawn a persistent Trial. Only the bot owner can override the default player cap."""
         is_owner = await self.bot.is_owner(ctx.author)
@@ -410,14 +413,14 @@ class CommunityRaids(commands.Cog):
             await ctx.send("I couldn't DM you. Your Trial ID is shown here: " + f"`{code}`")
         await ctx.send(f"Trial **{boss}** spawned (Level **{level}**, **{hp:,} HP**). ID sent by DM.")
 
-    @commands.command(name="trialjoin", help="Join a Trial by its ID. Usage: btrialjoin <id>.")
+    @commands.command(name="trialjoin", aliases=["tj"], help="Join a Trial by its ID. Usage: btrialjoin <id>.")
     async def trial_join(self, ctx, code: str):
         ok, message = await self._join(ctx.author, code)
         await ctx.send(message)
         if ok:
             await self._refresh_message(code.upper())
 
-    @commands.command(name="trials", help="List active public Trials.")
+    @commands.command(name="trials", aliases=["ts"], help="List active public Trials.")
     async def trials(self, ctx):
         rows = await self.bot.pool.fetch(
             "SELECT code, boss_name, boss_level, current_hp, max_hp, "
@@ -448,15 +451,15 @@ class CommunityRaids(commands.Cog):
         await ctx.send(f"Trial `{code.upper()}` is now {'public' if public else 'private'}.")
         await self._refresh_message(code.upper())
 
-    @commands.command(name="trialprivate", help="Make your Trial private. Usage: btrialprivate <id>.")
+    @commands.command(name="trialprivate", aliases=["tpriv"], help="Make your Trial private. Usage: btrialprivate <id>.")
     async def trial_private(self, ctx, code: str):
         await self._set_visibility(ctx, code, False)
 
-    @commands.command(name="trialpublic", help="Make your Trial public. Usage: btrialpublic <id>.")
+    @commands.command(name="trialpublic", aliases=["tpub"], help="Make your Trial public. Usage: btrialpublic <id>.")
     async def trial_public(self, ctx, code: str):
         await self._set_visibility(ctx, code, True)
 
-    @commands.command(name="trialattack", help="Spend one stamina to attack a joined Trial. Usage: btrialattack <id>.")
+    @commands.command(name="trialattack", aliases=["ta"], help="Spend one stamina to attack a joined Trial. Usage: btrialattack <id>.")
     async def trial_attack(self, ctx, code: str):
         ok, message, _ = await self._attack(ctx.author, code)
         await ctx.send(message)
@@ -464,7 +467,7 @@ class CommunityRaids(commands.Cog):
         if ok and "final blow" in message:
             await self._post_victory(code.upper())
 
-    @commands.command(name="trialstatus", help="Show a Trial's status. Usage: btrialstatus <id>.")
+    @commands.command(name="trialstatus", aliases=["tst"], help="Show a Trial's status. Usage: btrialstatus <id>.")
     async def trial_status(self, ctx, code: str):
         trial = await self._trial(code)
         if not trial:
@@ -479,7 +482,7 @@ class CommunityRaids(commands.Cog):
         count = await self._participant_count(code.upper())
         await ctx.send(embed=make_trial_embed(trial, count))
 
-    @commands.command(name="trialstamina", help="Show your Trial stamina.")
+    @commands.command(name="trialstamina", aliases=["tm"], help="Show your Trial stamina.")
     async def trial_stamina(self, ctx):
         row = await self.bot.pool.fetchrow(
             "SELECT stamina, updated_at FROM botty_trial_stamina WHERE user_id=$1;", ctx.author.id
@@ -497,14 +500,14 @@ class CommunityRaids(commands.Cog):
         await ctx.send(f"⚡ Trial stamina: **{stamina}/{MAX_STAMINA}**. "
                        + ("Fully charged." if stamina == MAX_STAMINA else f"Next stamina in **{max(1, (next_in+59)//60)} minute(s)**."))
 
-    @commands.command(name="trialmedals", help="Show your current Trial medal balance.")
+    @commands.command(name="trialmedals", aliases=["tmed"], help="Show your current Trial medal balance.")
     async def trial_medals(self, ctx):
         medals = await self.bot.pool.fetchval(
             "SELECT medals FROM botty_raid_medals WHERE user_id=$1;", ctx.author.id
         ) or 0
         await ctx.send(f"🏅 {ctx.author.mention}, you have **{medals:,} Trial medals**.")
 
-    @commands.command(name="trialshop", help="Browse boosters available in the Trial medal shop.")
+    @commands.command(name="trialshop", aliases=["tshop"], help="Browse boosters available in the Trial medal shop.")
     async def trial_shop(self, ctx):
         embed = discord.Embed(title="🏅 Trial Shop", colour=discord.Colour.gold())
         embed.description = "\n".join(
@@ -517,7 +520,7 @@ class CommunityRaids(commands.Cog):
         embed.set_footer(text=f"Your balance: {balance} medals")
         await ctx.send(embed=embed)
 
-    @commands.command(name="trialbuy", help="Spend Trial medals on boosters. Usage: btrialbuy <time|luck|money> [amount].")
+    @commands.command(name="trialbuy", aliases=["tbuy"], help="Spend Trial medals on boosters. Usage: btrialbuy <time|luck|money> [amount].")
     async def trial_buy(self, ctx, item: str, amount: int = 1):
         item = item.lower()
         if item not in SHOP or not 1 <= amount <= 100:
