@@ -665,7 +665,7 @@ async def on_command_error(ctx, error):
     raise error
 
 
-@bot.command(name="cd", help="Show your active RPG, quest-draw, Discord command, and AI cooldowns. Usage: bcd.")
+@bot.command(name="cd", help="Show active RPG, quest-draw, Discord command, and AI cooldowns. Adventure timers remain visible with btimers. Usage: bcd.")
 async def cooldown_status(ctx: commands.Context):
     """Show your active personal and AI cooldowns."""
     def format_cooldown(seconds):
@@ -713,7 +713,7 @@ async def cooldown_status(ctx: commands.Context):
     if 0 < ai_remaining < AI_USER_COOLDOWN_SECONDS:
         entries.append(("AI chat", int(ai_remaining + 0.999)))
     if not entries:
-        return await ctx.send(f"✅ {ctx.author.mention}, you have no active cooldowns.")
+        return await ctx.send(f"✅ {ctx.author.mention}, you have no active cooldowns. Running adventures are separate; check `{P}timers`.")
     entries.sort(key=lambda item: item[1], reverse=True)
     lines = [f"**{name}** — {format_cooldown(seconds)}" for name, seconds in entries]
     await ctx.send(embed=discord.Embed(
