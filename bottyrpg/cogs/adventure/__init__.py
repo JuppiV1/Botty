@@ -695,6 +695,9 @@ class Adventure(commands.Cog):
             await self.bot.pool.execute(
                 'UPDATE profile SET "deaths"="deaths"+1 WHERE "user"=$1;', ctx.author.id
             )
+            quests_cog = self.bot.get_cog("Quests")
+            if quests_cog:
+                await quests_cog.record_adventure(ctx.author.id, num)
             return await ctx.send(
                 embed=discord.Embed(
                     title=_("Adventure Failed"),
@@ -754,6 +757,10 @@ class Adventure(commands.Cog):
                 xp,
                 ctx.author.id,
             )
+
+            quests_cog = self.bot.get_cog("Quests")
+            if quests_cog:
+                await quests_cog.record_adventure(ctx.author.id, num)
 
             if partner := ctx.character_data["marriage"]:
                 await conn.execute(
