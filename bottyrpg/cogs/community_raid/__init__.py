@@ -159,10 +159,12 @@ class CommunityRaids(commands.Cog):
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     started_at TIMESTAMPTZ,
                     expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '2 hours'),
+                    auto_public_done BOOLEAN NOT NULL DEFAULT FALSE,
                     ended_at TIMESTAMPTZ
                 );
                 ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ;
                 ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+                ALTER TABLE botty_trials ADD COLUMN IF NOT EXISTS auto_public_done BOOLEAN NOT NULL DEFAULT FALSE;
                 UPDATE botty_trials SET expires_at=created_at + INTERVAL '2 hours' WHERE expires_at IS NULL;
                 ALTER TABLE botty_trials ALTER COLUMN expires_at SET DEFAULT (NOW() + INTERVAL '2 hours');
                 ALTER TABLE botty_trials ALTER COLUMN expires_at SET NOT NULL;
@@ -209,9 +211,9 @@ class CommunityRaids(commands.Cog):
             "WHERE status='active' AND expires_at <= NOW();"
         )
         rows = await self.bot.pool.fetch(
-            "UPDATE botty_trials t SET is_public=TRUE "
+            "UPDATE botty_trials t SET is_public=TRUE, auto_public_done=TRUE "
             "WHERE t.status='active' AND t.started_at IS NULL AND t.is_public=FALSE "
-            "AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
+            "AND t.auto_public_done=FALSE AND t.expires_at <= NOW() + INTERVAL '45 minutes' "
             "AND NOT EXISTS (SELECT 1 FROM botty_trial_participants p WHERE p.trial_code=t.code) "
             "RETURNING t.code;"
         )
@@ -406,7 +408,8 @@ class CommunityRaids(commands.Cog):
         if not trial or not trial["message_id"]:
             return
         rows = await self.bot.pool.fetch(
-            "SELECT user_id, damage FROM botty_trial_participants WHERE trial_code=$1 ORDER BY damage DESC LIMIT 15;",
+            "SELECT user_id, damage FROM botty_trial_participants "
+            "WHERE trial_code=$1 AND damage > 0 ORDER BY damage DESC LIMIT 15;",
             code,
         )
         lines = [f"<@{r['user_id']}> — **{r['damage']:,}** damage" for r in rows]
@@ -586,7 +589,8 @@ class CommunityRaids(commands.Cog):
             if not joined:
                 return await ctx.send("That is a private Trial. You need its ID and must join to view it.")
         count = await self._participant_count(code.upper())
-        await ctx.send(embed=make_trial_embed(trial, count))
+        roster = await self._participant_roster(code.upper())
+        await ctx.send(embed=make_trial_embed(trial, count, roster))
 
     @commands.command(name="trialstamina", aliases=["tm"], help="Show your Trial stamina.")
     async def trial_stamina(self, ctx):
