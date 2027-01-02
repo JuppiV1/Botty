@@ -400,3 +400,41 @@ def test_owner_help_response_is_sent_by_dm_not_to_the_channel():
     assert ctx.author.dm_messages == ["private owner controls"]
     assert ctx.channel_messages == []
     assert ctx.message.reactions == ["📬"]
+
+@pytest.mark.parametrize(
+    ("spelling", "expected"),
+    [
+        ("c", "common"),
+        ("common", "common"),
+        ("u", "uncommon"),
+        ("uncommon", "uncommon"),
+        ("r", "rare"),
+        ("rare", "rare"),
+        ("m", "magic"),
+        ("e", "magic"),
+        ("epic", "magic"),
+        ("magic", "magic"),
+        ("l", "legendary"),
+        ("legendary", "legendary"),
+        ("myst", "mystery"),
+        ("mystery", "mystery"),
+        ("  COMMON  ", "common"),
+    ],
+)
+def test_crate_rarity_normalizes_every_supported_spelling(spelling, expected):
+    from bottyrpg.classes.converters import CrateRarity
+
+    assert CrateRarity.normalize(spelling) == expected
+
+
+def test_crate_rarity_rejects_unknown_spelling():
+    from bottyrpg.classes.converters import CrateRarity, InvalidCrateRarity
+
+    with pytest.raises(InvalidCrateRarity):
+        CrateRarity.normalize("mythic")
+
+
+def test_rpg_profile_has_requested_profile_alias():
+    from bottyrpg.cogs.profile import Profile
+
+    assert "profile" in Profile.profile.aliases
