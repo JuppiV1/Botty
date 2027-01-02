@@ -514,17 +514,29 @@ class HelpContext:
 
     def line_for(self, cmd: commands.Command) -> str:
         sig = f" {cmd.signature}" if cmd.signature else ""
+        readable = self.readable_command_name(cmd)
+        compact_name = cmd.qualified_name.replace(" ", "")
+        full_forms = f"`{self.prefix} {readable}{sig}` / `{self.prefix}{compact_name}{sig}`"
+        short_alias = min(cmd.aliases, key=lambda alias: (len(alias), alias)) if cmd.aliases else None
+        short_forms = ""
+        if short_alias:
+            short_path = (
+                f"{cmd.parent.qualified_name} {short_alias}"
+                if cmd.parent else short_alias
+            )
+            short_compact = short_path.replace(" ", "")
+            short_forms = (
+                f" · short: `{self.prefix} {short_path}` / "
+                f"`{self.prefix}{short_compact}`"
+            )
         if self.is_bottyrpg_command(cmd):
             emoji = "💠" if isinstance(cmd, commands.Group) else "🔷"
             raw_brief = cmd.brief or cmd.short_doc or (cmd.help.splitlines()[0] if cmd.help else "")
             brief = _gettext(raw_brief) if raw_brief else "No brief help available"
             brief = brief.replace("{prefix}", self.prefix)
-            readable = self.readable_command_name(cmd)
-            short_alias = min(cmd.aliases, key=lambda alias: (len(alias), alias)) if cmd.aliases else None
-            short = f" · short: {self.prefix} {short_alias}" if short_alias else ""
-            return _trim(f"{emoji} `{self.prefix} {readable}{sig}`{short} – {brief}")
+            return _trim(f"{emoji} {full_forms}{short_forms} – {brief}")
         desc = getattr(cmd, "description", "") or cmd.short_doc or ""
-        return _trim(f"🔹 `{self.prefix} {cmd.qualified_name}{sig}` – {desc}")
+        return _trim(f"🔹 {full_forms}{short_forms} – {desc}")
 
 
 # ── Embed builders ────────────────────────────────────────────────────────────
@@ -671,7 +683,12 @@ def build_command_help(h: HelpContext, cmd: commands.Command) -> discord.Embed:
     readable = h.readable_command_name(cmd) if idle else cmd.qualified_name
     e = discord.Embed(title=f"{cog_tag}{pre} {readable}{sig}", description=body[:4000], color=colour)
     if cmd.aliases:
-        e.add_field(name="Aliases", value="`" + "`, `".join(cmd.aliases) + "`", inline=False)
+        alias_lines = []
+        for alias in cmd.aliases:
+            alias_path = f"{cmd.parent.qualified_name} {alias}" if cmd.parent else alias
+            alias_compact = alias_path.replace(" ", "")
+            alias_lines.append(f"`{h.prefix} {alias_path}` / `{h.prefix}{alias_compact}`")
+        e.add_field(name="Short forms", value="\n".join(alias_lines)[:1024], inline=False)
     if isinstance(cmd, commands.Group) and cmd.commands:
         subs = "\n".join(h.line_for(c) for c in cmd.commands if not c.hidden)
         if subs:
