@@ -40,7 +40,7 @@ def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
         return content
 
     body = content[len(prefix):]
-    words = list(re.finditer(r"\\S+", body))
+    words = list(re.finditer(r"\S+", body))
     if not words:
         return content
 
@@ -70,6 +70,8 @@ def register_short_aliases(container) -> None:
             short = name[:size]
             if sum(other.startswith(short) for other in names) != 1:
                 continue
+            if short == name:
+                break
             existing = registry.get(short)
             if existing is not None and existing is not command:
                 continue
