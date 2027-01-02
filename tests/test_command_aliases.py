@@ -52,11 +52,16 @@ def test_short_unique_prefix_resolves_and_ambiguous_prefix_does_not():
 
 
 def test_trial_readable_and_short_forms_resolve_to_real_commands():
-    names = {
+    names = {name: name for name in {
         "trial", "trialspawn", "trialjoin", "trials", "trialmembers",
         "trialattack", "trialpublic", "trialprivate",
-        "triallobby", "tlobby", "tmem", "ta", "pub", "priv", "trialpub", "trialpriv",
-    }
+    }}
+    names.update({
+        "triallobby": "trialmembers", "tlobby": "trialmembers",
+        "tmem": "trialmembers", "ta": "trialattack",
+        "pub": "trialpublic", "priv": "trialprivate",
+        "trialpub": "trialpublic", "trialpriv": "trialprivate",
+    })
     assert rewrite_spaced_command("b trial", "b", names) == "btrial"
     assert rewrite_spaced_command("b trial lobby", "b", names) == "btriallobby"
     assert rewrite_spaced_command("b trial members", "b", names) == "btrialmembers"
