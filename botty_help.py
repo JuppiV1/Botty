@@ -180,13 +180,10 @@ RPG_SECTIONS: dict[str, dict] = {
     "rpg-admin": {
         "label": "BottyRPG – Admin (owner only)",
         "emoji": "🛠️",
-        "description": "Give money, XP, levels, items, crates; set classes/races/gods; manage gods. Owner only.",
+        "description": "All owner-only BottyRPG game-management commands.",
         "owner_only": True,
-        "commands": ["gm", "gm money", "gm xp", "gm level", "gm weapon", "gm equip", "gm class",
-                     "gm race", "gm follow", "gm crate", "gm booster", "gm look", "gm raidstats",
-                     "gm create", "gm makegod", "gm unmakegod", "gm god", "gm god list", "gm god add",
-                     "gm god edit", "gm god remove", "gm godspawn", "gm godspawn list",
-                     "gm godspawn add", "gm godspawn remove"],
+        "dynamic_rpg_admin": True,
+        "commands": [],
     },
 }
 
@@ -386,6 +383,8 @@ class HelpContext:
                 continue
             if v.get("dynamic_owner") and not self.rpg_owner_commands():
                 continue
+            if v.get("dynamic_rpg_admin") and not self.rpg_admin_commands():
+                continue
             out[k] = v
         return out
 
@@ -452,6 +451,18 @@ class HelpContext:
                     found[cmd.qualified_name] = cmd
         return sorted(found.values(), key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()))
 
+    def rpg_admin_commands(self) -> list[commands.Command]:
+        """Discover every owner-only RPGAdmin command, including nested subcommands."""
+        if not (self.is_owner and self.owner_mode):
+            return []
+        cog = self.bot.get_cog("RPGAdmin")
+        if cog is None:
+            return []
+        return sorted(
+            cog.walk_commands(),
+            key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()),
+        )
+
     def rpg_owner_commands(self) -> list[commands.Command]:
         """All owner-cog commands, including intentionally hidden internal commands."""
         if not (self.is_owner and self.owner_mode):
@@ -492,6 +503,8 @@ class HelpContext:
             return self.rpg_gm_commands()
         if sec.get("dynamic_owner"):
             return self.rpg_owner_commands()
+        if sec.get("dynamic_rpg_admin"):
+            return self.rpg_admin_commands()
 
         out: list[commands.Command] = []
         seen: set[str] = set()
@@ -657,7 +670,12 @@ def build_rpg_section(h: HelpContext, key: str, page: int = 1) -> tuple[discord.
 
 
 def build_cog_page(h: HelpContext, cog: commands.Cog, page: int) -> tuple[discord.Embed, int]:
-    cmds = h.rpg_owner_commands() if cog.qualified_name == "Owner" else h._visible_tree(cog)
+    if cog.qualified_name == "Owner":
+        cmds = h.rpg_owner_commands()
+    elif cog.qualified_name == "RPGAdmin":
+        cmds = h.rpg_admin_commands()
+    else:
+        cmds = h._visible_tree(cog)
     return _build_command_page(
         h,
         f"⚔️ [{cog.qualified_name.upper()}] – {len(cmds)} commands",
