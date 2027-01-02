@@ -691,7 +691,7 @@ def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
             extra.append(f"Thinking: `{h.status['thinking']}`")
         if extra:
             lines.append("\n" + " • ".join(extra))
-    e.add_field(name="Commands", value="\n".join(lines) or "Nothing here.", inline=False)
+    _add_lines_field(e, "Commands", lines or ["Nothing here."])
     e.set_footer(text=f"{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command> for details")
     return e
 
@@ -813,7 +813,12 @@ class HelpView(discord.ui.View):
             opts.append(discord.SelectOption(label=sec["label"], value=f"rpg:{key}", emoji=sec["emoji"],
                                              description=_trim(sec["description"], 100)))
         for cog in self.h.bottyrpg_cogs():
-            n = len([c for c in cog.get_commands() if not c.hidden])
+            if self.h.owner_mode and cog.qualified_name == "Owner":
+                n = len(self.h.rpg_owner_commands())
+            elif self.h.owner_mode and cog.qualified_name == "RPGAdmin":
+                n = len(self.h.rpg_admin_commands())
+            else:
+                n = len([c for c in cog.get_commands() if not c.hidden])
             opts.append(discord.SelectOption(label=f"Module – {cog.qualified_name}", value=f"cog:{cog.qualified_name}",
                                              emoji="⚔️", description=f"{n} command{'s' if n != 1 else ''}"))
         chunks = [opts[i : i + 25] for i in range(0, len(opts), 25)][:4]  # rows 0-3, buttons on row 4
