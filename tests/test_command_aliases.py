@@ -265,3 +265,69 @@ def test_two_character_command_names_still_receive_short_aliases():
     assert any(len(alias) == 1 for alias in alpine.aliases)
     assert root.all_commands[alpha.aliases[0]] is alpha
     assert root.all_commands[alpine.aliases[0]] is alpine
+
+
+
+def test_owner_check_detection_does_not_hide_admin_commands():
+    from botty_help import HelpContext
+
+    def owner_check():
+        pass
+
+    owner_check.__qualname__ = "is_owner.<locals>.predicate"
+
+    def admin_check():
+        pass
+
+    admin_check.__qualname__ = "is_owner_or_admin.<locals>.predicate"
+
+    class FakeCommand:
+        parent = None
+        cog = None
+
+        def __init__(self, check):
+            self.checks = [check]
+
+    assert HelpContext._has_owner_check(FakeCommand(owner_check)) is True
+    assert HelpContext._has_owner_check(FakeCommand(admin_check)) is False
+
+
+def test_owner_help_lists_owner_commands_but_public_help_does_not():
+    from types import SimpleNamespace
+    from botty_help import HelpContext
+
+    def owner_check():
+        pass
+
+    owner_check.__qualname__ = "is_owner.<locals>.predicate"
+
+    class FakeCommand:
+        def __init__(self, name, checks=()):
+            self.name = name
+            self.qualified_name = name
+            self.checks = list(checks)
+            self.parent = None
+            self.cog = None
+
+    mode = FakeCommand("mode", [owner_check])
+    clean = FakeCommand("clean")
+    ownerhelp = FakeCommand("ownerhelp", [owner_check])
+
+    class FakeBot:
+        owner_id = 1
+        owner_ids = set()
+        command_prefix = "b"
+        bottyrpg_ready = False
+
+        def walk_commands(self):
+            return [mode, clean, ownerhelp]
+
+        def get_command(self, name):
+            return next((cmd for cmd in self.walk_commands() if cmd.name == name), None)
+
+    ctx = SimpleNamespace(bot=FakeBot(), author=SimpleNamespace(id=1))
+    public_help = HelpContext(ctx, None)
+    owner_help = HelpContext(ctx, None, owner_mode=True)
+
+    assert "owner" not in public_help.botty_sections
+    assert {cmd.name for cmd in owner_help.botty_commands("owner")} == {"mode", "ownerhelp"}
