@@ -119,3 +119,30 @@ def test_short_aliases_are_registered_for_root_and_nested_commands():
     assert group.all_commands["st"] is status
     assert "cre" in create.aliases
     assert "sp" in spawn.aliases
+
+
+
+def test_commands_without_unique_prefixes_still_get_short_aliases():
+    from bottyrpg.utils.command_aliases import register_short_aliases
+
+    class FakeCommand:
+        def __init__(self, name, callback_name):
+            self.name = name
+            self.aliases = []
+            self.callback = type("Callback", (), {"__name__": callback_name})()
+
+    class FakeContainer:
+        def __init__(self, commands):
+            self.commands = commands
+            self.all_commands = {command.name: command for command in commands}
+
+    adventure = FakeCommand("adventure", "adventure")
+    adventure_status = FakeCommand("adventurestatus", "adventure_status")
+    root = FakeContainer([adventure, adventure_status])
+
+    register_short_aliases(root)
+
+    assert root.all_commands["adve"] is adventure
+    assert root.all_commands["as"] is adventure_status
+    assert "adve" in adventure.aliases
+    assert "as" in adventure_status.aliases
