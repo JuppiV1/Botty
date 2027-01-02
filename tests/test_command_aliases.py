@@ -150,3 +150,15 @@ def test_commands_without_unique_prefixes_still_get_short_aliases():
     assert root.all_commands["as"] is adventure_status
     assert "adve" in adventure.aliases
     assert "as" in adventure_status.aliases
+
+
+
+def test_help_formats_compact_commands_from_callback_word_boundaries():
+    from botty_help import HelpContext
+
+    class FakeCommand:
+        qualified_name = "adventurestatus"
+        callback = lambda self: None
+
+    FakeCommand.callback.__name__ = "adventure_status"
+    assert HelpContext.readable_command_name(FakeCommand()) == "adventure status"
