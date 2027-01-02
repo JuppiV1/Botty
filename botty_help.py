@@ -307,7 +307,7 @@ class HelpContext:
                 continue
             visible = [c for c in cog.get_commands() if not c.hidden]
             if not visible and cog.qualified_name != "GameMaster":
-                if not (self.owner_mode and self.is_owner and cog.qualified_name == "Owner"):
+                if not (self.owner_mode and self.is_owner and cog.qualified_name in ("Owner", "RPGAdmin")):
                     continue
             out.append(cog)
         return sorted(out, key=lambda c: c.qualified_name.lower())
