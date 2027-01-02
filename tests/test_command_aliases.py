@@ -340,7 +340,7 @@ def test_owner_help_lists_owner_commands_but_public_help_does_not():
     [
         ("adventurestatus", "adventure status"),
         ("activeadventure", "active adventure"),
-        ("rpgprofile", "rpg profile"),
+        ("rpgprofile", "profile"),
         ("highscore", "high score"),
         ("godspawn", "god spawn"),
         ("shophistory", "shop history"),
@@ -438,3 +438,13 @@ def test_rpg_profile_has_requested_profile_alias():
     from bottyrpg.cogs.profile import Profile
 
     assert "profile" in Profile.profile.aliases
+
+
+def test_profile_help_uses_new_command_name():
+    from botty_help import HelpContext
+
+    class FakeCommand:
+        qualified_name = "rpgprofile"
+        callback = lambda self: None
+
+    assert HelpContext.readable_command_name(FakeCommand()) == "profile"
