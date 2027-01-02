@@ -84,42 +84,39 @@ def register_short_aliases(container) -> None:
         name = command.name.casefold()
         added = False
 
-        # Prefer the shortest unique prefix when one exists.
-        for size in range(2, len(name)):
-            short = name[:size]
-            if sum(other.startswith(short) for other in names) == 1 and add_alias(command, short):
-                added = True
-                break
+        # Callback names preserve useful word boundaries: adventure_status -> as.
+        callback = getattr(command, "callback", None)
+        callback_name = getattr(callback, "__name__", "")
+        words = [part for part in callback_name.casefold().split("_") if part]
+        if len(words) > 1:
+            acronym = "".join(word[0] for word in words)
+            if sum(other.startswith(acronym) for other in names) <= 1:
+                added = add_alias(command, acronym)
+
+        # Otherwise prefer the shortest unique prefix.
+        if not added:
+            for size in range(2, len(name)):
+                short = name[:size]
+                if sum(other.startswith(short) for other in names) == 1 and add_alias(command, short):
+                    added = True
+                    break
 
         if not added:
-            # Prefer readable initials from callback names such as trial_spawn -> ts.
-            callback = getattr(command, "callback", None)
-            callback_name = getattr(callback, "__name__", "")
-            words = [part for part in callback_name.casefold().split("_") if part]
-            candidates = []
-            if len(words) > 1:
-                acronym = "".join(word[0] for word in words)
-                # Avoid ultra-generic initials that prefix several sibling commands.
-                if sum(other.startswith(acronym) for other in names) <= 1:
-                    candidates.append(acronym)
-
             # Flat historical names have no word boundaries. Use a compact, stable
             # abbreviation, then a consonant form as a fallback.
+            candidates = []
             if len(name) > 3:
                 candidates.append(name[:3] + name[-1])
                 consonants = "".join(char for char in name if char not in "aeiou")
                 candidates.extend(consonants[:size] for size in range(3, len(consonants) + 1))
                 candidates.append(name[:2] + name[-2:])
-
             for candidate in candidates:
                 if add_alias(command, candidate):
-                    added = True
                     break
 
     for command in children:
         if hasattr(command, "commands") and hasattr(command, "all_commands"):
             register_short_aliases(command)
-
 
 
 async def process_commands_and_check(bot, message) -> bool:
