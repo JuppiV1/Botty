@@ -94,7 +94,7 @@ def make_trial_embed(
             f"**State:** {'Battle started' if started else 'Waiting for players'}\n"
             f"**Expires:** {expiry_text}\n\n"
             f"**Lobby roster:** {roster_text}\n\n"
-            + ("Attack with `b trial attack`. " if started else "The Trial Lead can start with `btrialstart <id>`. ")
+            + ("Attack with `b trial attack`. " if started else "The Trial Lead can start with `b trial start <id>`. ")
             + "Each attack costs 1 stamina. Stamina regenerates by 1 every 10 minutes up to 5."
         ),
         colour=discord.Colour.dark_purple(),
@@ -573,7 +573,7 @@ class CommunityRaids(commands.Cog):
             await ctx.send("I couldn't DM you. Your Trial ID is shown here: " + f"`{code}`")
         await ctx.send(f"Trial **{boss}** spawned (Level **{level}**, **{hp:,} HP**). ID sent by DM.")
 
-    @commands.command(name="trialjoin", aliases=["tj"], help="Join a Trial by its ID. Usage: btrialjoin <id>.")
+    @commands.command(name="trialjoin", aliases=["tj"], help="Join a Trial by its ID. Usage: b trial join <id>.")
     async def trial_join(self, ctx, code: str):
         ok, message = await self._join(ctx.author, code)
         await ctx.send(message)
@@ -653,7 +653,7 @@ class CommunityRaids(commands.Cog):
         embed.title = f"👥 Trial Lobby — {trial['boss_name']}"
         await ctx.send(embed=embed)
 
-    @commands.command(name="trialstart", aliases=["tstart"], help="Start your Trial and lock its lobby. Usage: btrialstart <id>.")
+    @commands.command(name="trialstart", aliases=["tstart"], help="Start your Trial and lock its lobby. Usage: b trial start <id>.")
     async def trial_start(self, ctx, code: str):
         code = code.upper()
         trial = await self._trial(code)
@@ -676,7 +676,7 @@ class CommunityRaids(commands.Cog):
         await self._refresh_message(code)
         await ctx.send(f"⚔️ Trial `{code}` has started! The lobby is now locked.")
 
-    @commands.command(name="trialkick", aliases=["tk"], help="Remove and block a player from your waiting Trial. Usage: btrialkick <id> @member.")
+    @commands.command(name="trialkick", aliases=["tk"], help="Remove and block a player from your waiting Trial. Usage: b trial kick <id> @member.")
     async def trial_kick(self, ctx, code: str, member: discord.Member):
         code = code.upper()
         async with self.bot.pool.acquire() as conn:
@@ -721,7 +721,7 @@ class CommunityRaids(commands.Cog):
         if ok and "final blow" in message:
             await self._post_victory(code)
 
-    @commands.command(name="trialstatus", aliases=["tst"], help="Show a Trial's status. Usage: btrialstatus <id>.")
+    @commands.command(name="trialstatus", aliases=["tst"], help="Show a Trial's status. Usage: b trial status <id>.")
     async def trial_status(self, ctx, code: str):
         trial = await self._trial(code)
         if not trial:
@@ -782,7 +782,7 @@ class CommunityRaids(commands.Cog):
         embed.set_footer(text=f"Your balance: {balance} medals")
         await ctx.send(embed=embed)
 
-    @commands.command(name="trialbuy", aliases=["tbuy"], help="Spend Trial medals on boosters. Usage: btrialbuy <time|luck|money> [amount].")
+    @commands.command(name="trialbuy", aliases=["tbuy"], help="Spend Trial medals on boosters. Usage: b trial buy <time|luck|money> [amount].")
     async def trial_buy(self, ctx, item: str, amount: int = 1):
         item = item.lower()
         if item not in SHOP or not 1 <= amount <= 100:
