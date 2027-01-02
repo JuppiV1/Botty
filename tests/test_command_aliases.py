@@ -332,3 +332,27 @@ def test_owner_help_lists_owner_commands_but_public_help_does_not():
 
     assert "owner" not in public_help.botty_sections
     assert {cmd.name for cmd in owner_help.botty_commands("owner")} == {"mode", "ownerhelp"}
+
+
+
+@pytest.mark.parametrize(
+    ("command_name", "expected"),
+    [
+        ("adventurestatus", "adventure status"),
+        ("activeadventure", "active adventure"),
+        ("rpgprofile", "rpg profile"),
+        ("highscore", "high score"),
+        ("godspawn", "god spawn"),
+        ("shophistory", "shop history"),
+        ("makegod", "make god"),
+        ("ownerhelp", "owner help"),
+    ],
+)
+def test_help_splits_compact_command_names(command_name, expected):
+    from botty_help import HelpContext
+
+    class FakeCommand:
+        qualified_name = command_name
+        callback = lambda self: None
+
+    assert HelpContext.readable_command_name(FakeCommand()) == expected
