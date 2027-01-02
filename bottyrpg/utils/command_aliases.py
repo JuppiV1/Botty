@@ -34,6 +34,28 @@ def _command_names(command_names):
     return available
 
 
+def command_name_map(bot):
+    """Map compact root and nested command paths to discord.py's spaced qualified names."""
+    mapping = dict(bot.all_commands)
+
+    def path_variants(command):
+        names = [command.name, *getattr(command, "aliases", ())]
+        parent = getattr(command, "parent", None)
+        if parent is None:
+            return names
+        return [
+            f"{parent_path} {name}"
+            for parent_path in path_variants(parent)
+            for name in names
+        ]
+
+    for command in bot.walk_commands():
+        qualified = command.qualified_name
+        for path in path_variants(command):
+            mapping["".join(path.split()).casefold()] = qualified
+    return mapping
+
+
 def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
     """Rewrite the longest registered command match and preserve raw arguments."""
     if not prefix or content[: len(prefix)].casefold() != prefix.casefold():
