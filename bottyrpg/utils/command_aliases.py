@@ -84,3 +84,13 @@ def register_short_aliases(container) -> None:
     for command in children:
         if hasattr(command, "commands") and hasattr(command, "all_commands"):
             register_short_aliases(command)
+
+
+
+async def process_commands_and_check(bot, message) -> bool:
+    """Run prefix commands and report whether the message resolved to a command.
+
+    Call this before AI chat handling so valid (including spaced) commands never reach AI.
+    """
+    await bot.process_commands(message)
+    return await is_command_message(bot, message)
