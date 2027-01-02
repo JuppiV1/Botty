@@ -395,6 +395,25 @@ class HelpContext:
         return out
 
     @staticmethod
+    def _has_owner_check(cmd: commands.Command) -> bool:
+        """Detect owner checks on a command or any parent group."""
+        current = cmd
+        while current is not None:
+            for check in getattr(current, "checks", ()):
+                name = getattr(check, "__qualname__", "") or getattr(check, "__name__", "")
+                lowered = name.lower()
+                if "is_owner" in lowered or "is_rpg_admin" in lowered:
+                    return True
+            current = getattr(current, "parent", None)
+        return bool(cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin"))
+
+    def is_owner_command(self, cmd: commands.Command) -> bool:
+        """Owner cog commands and commands with explicit owner checks are private."""
+        return self._has_owner_check(cmd) or bool(
+            cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin")
+        )
+
+    @staticmethod
     def _has_gm_check(cmd: commands.Command) -> bool:
         """Detect Game Master checks on a command or one of its parent groups."""
         current = cmd
@@ -801,7 +820,18 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
     )
     @app_commands.describe(topic="A command (e.g. mode, adventure, guild create) or module (e.g. crates). Leave empty for the menu.")
     async def help_command(self, ctx: commands.Context, *, topic: Optional[str] = None):
-        h = HelpContext(ctx, self.status_fn)
+        await self._show_help(ctx, topic, owner_mode=False)
+
+    @commands.command(name="ownerhelp", aliases=["oh"], hidden=True)
+    @commands.is_owner()
+    async def owner_help_command(self, ctx: commands.Context, *, topic: Optional[str] = None):
+        """Show private owner-only commands and administration tools."""
+        await self._show_help(ctx, topic, owner_mode=True)
+
+    async def _show_help(
+        self, ctx: commands.Context, topic: Optional[str], *, owner_mode: bool
+    ):
+        h = HelpContext(ctx, self.status_fn, owner_mode=owner_mode)
 
         if not topic:
             view = HelpView(h)
@@ -821,7 +851,7 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
             low = low[7:].strip()
 
         # 1) Botty sections / the BottyRPG hub
-        if low in BOTTY_SECTIONS:
+        if low in h.botty_sections:
             return await ctx.send(embed=build_botty_section(h, low), ephemeral=True)
         if low in h.rpg_sections():
             view = HelpView(h)
@@ -835,10 +865,19 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
 
         # 2) a concrete command (supports sub-commands: "guild create")
         cmd = self.bot.get_command(low)
-        if cmd is not None and (not cmd.hidden or ((h.is_game_master or h.is_owner) and h._has_gm_check(cmd))):
+        owner_private = cmd is not None and h.is_owner_command(cmd)
+        owner_can_view_hidden = owner_mode and h.is_owner and (
+            owner_private or bool(cmd.cog and cmd.cog.qualified_name == "Owner")
+        )
+        gm_can_view_hidden = cmd is not None and h._has_gm_check(cmd) and (
+            h.is_game_master or (h.is_owner and owner_mode)
+        )
+        if cmd is not None and (not cmd.hidden or owner_can_view_hidden or gm_can_view_hidden):
+            if owner_private and not (h.is_owner and owner_mode):
+                return await ctx.send("You don't have access to that command.", ephemeral=True)
             if cmd.cog and not h.can_see_cog(cmd.cog):
                 return await ctx.send("You don't have access to that command.", ephemeral=True)
-            if h._has_gm_check(cmd) and not (h.is_game_master or h.is_owner):
+            if h._has_gm_check(cmd) and not (h.is_game_master or (h.is_owner and owner_mode)):
                 return await ctx.send("You don't have access to that command.", ephemeral=True)
             return await ctx.send(embed=build_command_help(h, cmd), ephemeral=True)
 
