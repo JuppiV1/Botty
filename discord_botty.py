@@ -116,7 +116,7 @@ _BotBase = (BottyRPGMixin, commands.Bot) if BOTTYRPG_ENABLED else (commands.Bot,
 
 
 def _set_command_tree_case_insensitive(bot):
-    """Enable case-insensitive matching and unique short aliases at every command level."""
+    """Enable case-insensitive matching for every root and nested command group."""
     seen = set()
 
     def apply(command):
@@ -463,7 +463,7 @@ async def chat_off(ctx: commands.Context):
         await ctx.send(f"You don't have chat mode active, {ctx.author.mention}.", ephemeral=True)
 
 
-@bot.command(name="mode", hidden=True)
+@bot.command(name="mode", hidden=True, help="Switch Botty between CHAT and HELP mode.")
 @commands.is_owner()
 async def mode_command(ctx: commands.Context, mode: str = None):
     if mode is None:
@@ -478,14 +478,14 @@ async def mode_command(ctx: commands.Context, mode: str = None):
     await ctx.send(f"Botty is now in **{MODES[mode]['label']}** mode for everyone.")
 
 
-@bot.command(name="reset", hidden=True)
+@bot.command(name="reset", hidden=True, help="Clear global conversation memory.")
 @commands.is_owner()
 async def reset_memory(ctx: commands.Context):
     user_memory.clear()
     await ctx.send("🧹 Global conversation history wiped clean.", ephemeral=True)
 
 
-@bot.command(name="tokens", hidden=True)
+@bot.command(name="tokens", hidden=True, help="Show token usage for the last AI request.")
 @commands.is_owner()
 async def tokens_command(ctx: commands.Context):
     embed = discord.Embed(title="📊 Last AI Request Token Usage", color=discord.Color.blue())
@@ -496,7 +496,7 @@ async def tokens_command(ctx: commands.Context):
     await ctx.send(embed=embed, ephemeral=True)
 
 
-@bot.command(name="thinking", hidden=True)
+@bot.command(name="thinking", hidden=True, help="Set AI response depth to off, low, or high.")
 @commands.is_owner()
 async def thinking_command(ctx: commands.Context, level: str):
     global current_thinking_level
@@ -507,7 +507,7 @@ async def thinking_command(ctx: commands.Context, level: str):
         await ctx.send("Choose either `off`, `low`, or `high`.", ephemeral=True)
 
 
-@bot.command(name="hotfix", hidden=True)
+@bot.command(name="hotfix", hidden=True, help="Pull fast-forward Git updates and restart Botty.")
 @commands.is_owner()
 async def hotfix_command(ctx: commands.Context):
     status_message = await ctx.send("⚡ Checking for Git updates…", ephemeral=True)
@@ -525,7 +525,7 @@ async def hotfix_command(ctx: commands.Context):
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-@bot.command(name="ai", aliases=["aitoggle"], hidden=True)
+@bot.command(name="ai", aliases=["aitoggle"], hidden=True, help="Enable or disable Botty's AI replies.")
 @commands.is_owner()
 async def ai_command(ctx: commands.Context, state: str = None):
     global ai_enabled
@@ -659,7 +659,7 @@ async def about_command(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 
-@bot.command(name='shutdown', hidden=True)
+@bot.command(name='shutdown', hidden=True, help="Shut Botty down.")
 @commands.is_owner()
 async def shutdown(ctx):
     await ctx.send("👋 Shutting down Botty. Catch you later!")
