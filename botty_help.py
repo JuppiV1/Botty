@@ -486,6 +486,12 @@ class HelpContext:
             if sec.get("dynamic_gm"):
                 covered.update(cmd.qualified_name for cmd in self.rpg_gm_commands())
                 continue
+            if sec.get("dynamic_owner"):
+                covered.update(cmd.qualified_name for cmd in self.rpg_owner_commands())
+                continue
+            if sec.get("dynamic_rpg_admin"):
+                covered.update(cmd.qualified_name for cmd in self.rpg_admin_commands())
+                continue
             for name in sec.get("commands", []):
                 cmd = self.bot.get_command(name)
                 if cmd is None:
@@ -854,6 +860,7 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
             names.extend(cmd.qualified_name for cmd in h.rpg_gm_commands())
         if h.owner_mode and h.is_owner:
             names.extend(cmd.qualified_name for cmd in h.rpg_owner_commands())
+            names.extend(cmd.qualified_name for cmd in h.rpg_admin_commands())
         seen, out = set(), []
         for n in names:
             if n not in seen:
