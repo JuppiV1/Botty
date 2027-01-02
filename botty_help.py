@@ -765,7 +765,7 @@ def build_command_help(h: HelpContext, cmd: commands.Command) -> discord.Embed:
         body = getattr(cmd, "description", "") or cmd.help or "No help available"
         colour = COLOR.value
     readable = h.readable_command_name(cmd) if idle else cmd.qualified_name
-    compact_name = cmd.qualified_name.replace(" ", "")
+    compact_name = readable.replace(" ", "")
     e = discord.Embed(title=f"{cog_tag}{pre} {readable}{sig}", description=body[:4000], color=colour)
     e.add_field(
         name="Full forms",
