@@ -240,3 +240,28 @@ def test_owner_help_categories_are_not_exposed_in_public_help():
 
     assert "owner" not in public_help.botty_sections
     assert "owner" in owner_help.botty_sections
+
+
+
+def test_two_character_command_names_still_receive_short_aliases():
+    from bottyrpg.utils.command_aliases import register_short_aliases
+
+    class FakeCommand:
+        def __init__(self, name):
+            self.name = name
+            self.aliases = []
+
+    class FakeContainer:
+        def __init__(self, commands):
+            self.commands = commands
+            self.all_commands = {command.name: command for command in commands}
+
+    alpha = FakeCommand("aa")
+    alpine = FakeCommand("ab")
+    root = FakeContainer([alpha, alpine])
+    register_short_aliases(root)
+
+    assert any(len(alias) == 1 for alias in alpha.aliases)
+    assert any(len(alias) == 1 for alias in alpine.aliases)
+    assert root.all_commands[alpha.aliases[0]] is alpha
+    assert root.all_commands[alpine.aliases[0]] is alpine
