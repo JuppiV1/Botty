@@ -956,7 +956,10 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
             view = HelpView(h)
             embed = view.render()
             view._sync_buttons()
-            view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
+            if owner_mode:
+                await self._send_menu(ctx, view, private=True)
+            else:
+                view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
             return
 
         t = topic.strip()
@@ -971,16 +974,20 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
 
         # 1) Botty sections / the BottyRPG hub
         if low in h.botty_sections:
-            return await ctx.send(embed=build_botty_section(h, low), ephemeral=True)
+            return await self._send_help_response(
+                ctx, owner_mode, embed=build_botty_section(h, low)
+            )
         if low in h.rpg_sections():
             view = HelpView(h)
             view.section = f"rpg:{low}"
-            return await self._send_menu(ctx, view)
+            return await self._send_menu(ctx, view, private=owner_mode)
         if low in RPG_SECTIONS:  # owner-only section asked for by someone else
-            return await ctx.send("You don't have access to that section.", ephemeral=True)
+            return await self._send_help_response(
+                ctx, owner_mode, content="You don't have access to that section."
+            )
         if low in (BOTTYRPG_HUB_KEY, "rpg", "bottyrpg"):
             view = HelpView(h)
-            return await self._send_menu(ctx, view)
+            return await self._send_menu(ctx, view, private=owner_mode)
 
         # 2) a concrete command (supports sub-commands: "guild create")
         cmd = self.bot.get_command(low)
@@ -995,19 +1002,23 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
         )
         if cmd is not None and (not cmd.hidden or owner_can_view_hidden or gm_can_view_hidden):
             if owner_private and not (h.is_owner and owner_mode):
-                return await ctx.send("You don't have access to that command.", ephemeral=True)
+                return await self._send_help_response(
+                    ctx, owner_mode, content="You don't have access to that command."
+                )
             if cmd.cog and not h.can_see_cog(cmd.cog):
                 return await ctx.send("You don't have access to that command.", ephemeral=True)
             if h._has_gm_check(cmd) and not (h.is_game_master or (h.is_owner and owner_mode)):
                 return await ctx.send("You don't have access to that command.", ephemeral=True)
-            return await ctx.send(embed=build_command_help(h, cmd), ephemeral=True)
+            return await self._send_help_response(
+                ctx, owner_mode, embed=build_command_help(h, cmd)
+            )
 
         # 3) an BottyRPG module
         cog = h.find_cog(low)
         if cog is not None:
             view = HelpView(h)
             view.section = f"cog:{cog.qualified_name}"
-            return await self._send_menu(ctx, view)
+            return await self._send_menu(ctx, view, private=owner_mode)
 
         # 4) nothing matched -> suggest
         close = difflib.get_close_matches(low, self._topics(h), n=5, cutoff=0.5)
@@ -1016,12 +1027,49 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
             msg += " Did you mean: " + ", ".join(f"`{c}`" for c in close) + "?"
         help_name = "ownerhelp" if owner_mode else "help"
         msg += f"\nRun `{h.prefix} {help_name}` with no topic to browse categories."
-        await ctx.send(msg, ephemeral=True)
+        await self._send_help_response(ctx, owner_mode, content=msg)
 
-    async def _send_menu(self, ctx: commands.Context, view: HelpView):
+    async def _send_help_response(
+        self, ctx: commands.Context, owner_mode: bool, *, content: str | None = None,
+        embed: discord.Embed | None = None,
+    ):
+        if owner_mode:
+            try:
+                message = await ctx.author.send(content=content, embed=embed)
+            except discord.Forbidden:
+                return await ctx.send(
+                    "I couldn't DM you the private owner help. Enable DMs from server members and try again.",
+                    ephemeral=True,
+                )
+            if ctx.guild and getattr(ctx, "message", None):
+                try:
+                    await ctx.message.add_reaction("📬")
+                except discord.HTTPException:
+                    pass
+            return message
+        return await ctx.send(content=content, embed=embed, ephemeral=True)
+
+    async def _send_menu(
+        self, ctx: commands.Context, view: HelpView, *, private: bool = False
+    ):
         embed = view.render()
         view._sync_buttons()
-        view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
+        if private:
+            try:
+                view.message = await ctx.author.send(embed=embed, view=view)
+            except discord.Forbidden:
+                await ctx.send(
+                    "I couldn't DM you the private owner help. Enable DMs from server members and try again.",
+                    ephemeral=True,
+                )
+                return
+            if ctx.guild and getattr(ctx, "message", None):
+                try:
+                    await ctx.message.add_reaction("📬")
+                except discord.HTTPException:
+                    pass
+        else:
+            view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
 
     @help_command.autocomplete("topic")
     async def help_topic_autocomplete(self, interaction: discord.Interaction, current: str):
