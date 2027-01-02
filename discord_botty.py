@@ -617,15 +617,22 @@ async def status_command(ctx: commands.Context):
         inline=False
     )
     embed.add_field(
-        name="AI replies",
-        value=("✅ **ON**" if ai_enabled
-               else "❌ **OFF** · Ask the bot owner to enable AI replies."),
+        name="AI availability",
+        value=("✅ **ENABLED**" if ai_enabled
+               else "❌ **DISABLED** · Ask the bot owner to enable AI."),
         inline=False
     )
     embed.add_field(
-        name="No-mention listening",
-        value=("✅ **ON**" if ctx.author.id in chat_mode_users
-               else f"❌ **OFF** · Use `{P}con` to enable"),
+        name="Direct mentions",
+        value=("✅ **ON** · Mention Botty to get a reply" if ai_enabled
+               else "❌ **OFF** · AI is disabled"),
+        inline=False
+    )
+    continuous_chat = chat_mode_users.get(ctx.author.id) == ctx.channel.id
+    embed.add_field(
+        name="Continuous chat",
+        value=("✅ **ON** · Replies in this channel without a mention" if continuous_chat
+               else f"❌ **OFF** · Use `{P}con` / `{P} con` to enable"),
         inline=False
     )
     await ctx.send(embed=embed, ephemeral=True)
