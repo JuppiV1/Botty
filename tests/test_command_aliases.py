@@ -198,3 +198,45 @@ def test_short_alias_registration_adds_alias_even_when_legacy_alias_exists():
     assert "hunting" in hunt.aliases
     assert any(alias != "hunting" and len(alias) < len(hunt.name) for alias in hunt.aliases)
     assert all(any(len(alias) < len(command.name) for alias in command.aliases) for command in root.commands)
+
+
+
+def test_command_name_map_supports_nested_compact_and_spaced_forms():
+    from types import SimpleNamespace
+    from bottyrpg.utils.command_aliases import command_name_map
+
+    group = SimpleNamespace(name="gm", aliases=["g"], parent=None, qualified_name="gm")
+    child = SimpleNamespace(
+        name="money", aliases=["m"], parent=group, qualified_name="gm money"
+    )
+
+    class FakeBot:
+        all_commands = {"gm": group, "g": group}
+
+        def walk_commands(self):
+            return [group, child]
+
+    names = command_name_map(FakeBot())
+    assert names["gmmoney"] == "gm money"
+    assert names["gmm"] == "gm money"
+    assert rewrite_spaced_command("bgmmoney 100", "b", names) == "bgm money 100"
+    assert rewrite_spaced_command("b gm money 100", "b", names) == "bgm money 100"
+    assert rewrite_spaced_command("bgmm 100", "b", names) == "bgm money 100"
+
+
+def test_owner_help_categories_are_not_exposed_in_public_help():
+    from types import SimpleNamespace
+    from botty_help import HelpContext
+
+    class FakeBot:
+        owner_id = 1
+        owner_ids = set()
+        command_prefix = "b"
+        bottyrpg_ready = False
+
+    owner_ctx = SimpleNamespace(bot=FakeBot(), author=SimpleNamespace(id=1))
+    public_help = HelpContext(owner_ctx, None)
+    owner_help = HelpContext(owner_ctx, None, owner_mode=True)
+
+    assert "owner" not in public_help.botty_sections
+    assert "owner" in owner_help.botty_sections
