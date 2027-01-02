@@ -450,7 +450,7 @@ def build_home(h: HelpContext) -> discord.Embed:
         title="📖 Botty Command Menu",
         description=(
             "I'm an AI chat bot **and** a full RPG. Use the menus below to browse everything, "
-            f"or `{h.prefix}help <command or module>` for details "
+            f"or `{h.prefix} help <command or module>` for details "
             f"(slash form: `/help topic:<command or module>`). My prefix is `{h.prefix}`."
         ),
         color=COLOR,
@@ -458,7 +458,7 @@ def build_home(h: HelpContext) -> discord.Embed:
 
     for key in BOTTY_SECTIONS:
         sec = BOTTY_SECTIONS[key]
-        names = " ".join(f"`{h.prefix}{c.qualified_name}`" for c in h.botty_commands(key))
+        names = " ".join(f"`{h.prefix} {c.qualified_name}`" for c in h.botty_commands(key))
         e.add_field(name=f"{sec['emoji']} {sec['label']}", value=f"{names}\n*{sec['description']}*", inline=False)
 
     if h.bottyrpg_on:
@@ -466,10 +466,10 @@ def build_home(h: HelpContext) -> discord.Embed:
         e.add_field(
             name="⚔️ BottyRPG – the RPG",
             value=(
-                f"New here? `{h.prefix}create` makes a character, `{h.prefix}rpgprofile` shows it, "
-                f"`{h.prefix}adventure 1` sends it questing, `{h.prefix}crates` opens loot.\n"
+                f"New here? `{h.prefix} create` makes a character, `{h.prefix} rpgprofile` shows it, "
+                f"`{h.prefix} adventure 1` sends it questing, `{h.prefix} crates` opens loot.\n"
                 "Pick a category below from the dropdown, or run "
-                f"`{h.prefix}help <command or module>`."
+                f"`{h.prefix} help <command or module>`."
             ),
             inline=False,
         )
@@ -524,7 +524,7 @@ def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
         if extra:
             lines.append("\n" + " • ".join(extra))
     e.add_field(name="Commands", value="\n".join(lines) or "Nothing here.", inline=False)
-    e.set_footer(text=f"{h.prefix}help <command> for details")
+    e.set_footer(text=f"{h.prefix} help <command> for details")
     return e
 
 
@@ -545,7 +545,7 @@ def _build_command_page(
         _add_lines_field(e, "Commands", lines)
     else:
         e.add_field(name="Commands", value="Nothing here.", inline=False)
-    e.set_footer(text=f"{h.prefix}help <command> for details • Page {page}/{pages}")
+    e.set_footer(text=f"{h.prefix} help <command> for details • Page {page}/{pages}")
     return e, pages
 
 
@@ -682,7 +682,7 @@ class HelpView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id == self.h.author.id:
             return True
-        await interaction.response.send_message(f"This help menu belongs to someone else – run `{self.h.prefix}help` yourself.",
+        await interaction.response.send_message(f"This help menu belongs to someone else – run `{self.h.prefix} help` yourself.",
                                                 ephemeral=True)
         return False
 
@@ -801,7 +801,7 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
         msg = f"No command or module called `{t}`."
         if close:
             msg += " Did you mean: " + ", ".join(f"`{c}`" for c in close) + "?"
-        msg += f"\nRun `{h.prefix}help` with no topic to browse everything."
+        msg += f"\nRun `{h.prefix} help` with no topic to browse everything."
         await ctx.send(msg, ephemeral=True)
 
     async def _send_menu(self, ctx: commands.Context, view: HelpView):
