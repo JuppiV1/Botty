@@ -94,7 +94,7 @@ def make_trial_embed(
             f"**State:** {'Battle started' if started else 'Waiting for players'}\n"
             f"**Expires:** {expiry_text}\n\n"
             f"**Lobby roster:** {roster_text}\n\n"
-            + ("Attack with `btrialattack <id>`. " if started else "The Trial Lead can start with `btrialstart <id>`. ")
+            + ("Attack with `b trial attack`. " if started else "The Trial Lead can start with `btrialstart <id>`. ")
             + "Each attack costs 1 stamina. Stamina regenerates by 1 every 10 minutes up to 5."
         ),
         colour=discord.Colour.dark_purple(),
@@ -368,7 +368,7 @@ class CommunityRaids(commands.Cog):
                     "INSERT INTO botty_trial_participants (trial_code, user_id) VALUES ($1, $2);",
                     code, user.id,
                 )
-        return True, "You joined the Trial. Use btrialattack to attack the boss!"
+        return True, "You joined the Trial. Use b trial attack to attack the boss!"
 
     async def _interaction_join(self, interaction, code):
         # Acknowledge the component immediately; DB work and message refresh can exceed 3 seconds.
@@ -505,16 +505,17 @@ class CommunityRaids(commands.Cog):
 
     @commands.command(name="trial", help="Trial command group. Try: b trial spawn, b trial join <id>, b trial lobby, b trial attack.")
     async def trial_root(self, ctx):
+        prefix = ctx.clean_prefix
         await ctx.send(
             "Trial commands\n"
-            "b trial spawn — spawn a private Trial\n"
-            "b trial join <id> — join a Trial\n"
-            "b trial lobby / b trial members — show your current Trial roster\n"
-            "b trial attack / b ta — attack your most recently joined Trial\n"
-            "b trial pub / b pub — make your newest Trial public\n"
-            "b trial priv / b priv — make your newest Trial private\n"
-            "b trials — list public Trials\n"
-            "b tm — check stamina"
+            f"{prefix} trial spawn — spawn a private Trial\n"
+            f"{prefix} trial join <id> — join a Trial\n"
+            f"{prefix} trial lobby / {prefix} trial members — show your current Trial roster\n"
+            f"{prefix} trial attack / {prefix} ta — attack your most recently joined Trial\n"
+            f"{prefix} trial pub / {prefix} pub — make your newest Trial public\n"
+            f"{prefix} trial priv / {prefix} priv — make your newest Trial private\n"
+            f"{prefix} trials — list public Trials\n"
+            f"{prefix} tm — check stamina"
         )
 
     @commands.command(name="trialspawn", aliases=["tsp"], help="Spawn a random-level Trial boss. Everyone has a 2-hour cooldown. Usage: b trial spawn [max_players] (owner may set 1–100; default 10).")
@@ -566,7 +567,7 @@ class CommunityRaids(commands.Cog):
         try:
             await ctx.author.send(
                 f"Your Trial **{boss} (Level {level})** has spawned. Trial ID: `{code}`. "
-                f"Share this ID so players can join with `btrialjoin {code}`."
+                f"Share this ID so players can join with `b trial join {code}`."
             )
         except discord.Forbidden:
             await ctx.send("I couldn't DM you. Your Trial ID is shown here: " + f"`{code}`")
@@ -628,7 +629,7 @@ class CommunityRaids(commands.Cog):
             code = trial["code"]
         await self._set_visibility(ctx, code, True)
 
-    @commands.command(name="trialmembers", aliases=["triallobby", "tlobby", "tmem"], help="Show the roster of your most recently joined active Trial.")
+    @commands.command(name="trialmembers", aliases=["tlobby", "tmem", "triallobby"], help="Show the roster of your most recently joined active Trial.")
     async def trial_members(self, ctx, code: str | None = None):
         if code is None:
             trial = await self._latest_joined_trial(ctx.author.id)
@@ -772,7 +773,7 @@ class CommunityRaids(commands.Cog):
     async def trial_shop(self, ctx):
         embed = discord.Embed(title="🏅 Trial Shop", colour=discord.Colour.gold())
         embed.description = "\n".join(
-            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix}trialbuy {key}"
+            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix}trial buy {key}"
             for key, item in SHOP.items()
         )
         balance = await self.bot.pool.fetchval(
