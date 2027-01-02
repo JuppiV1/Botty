@@ -553,7 +553,7 @@ def build_home(h: HelpContext) -> discord.Embed:
     )
 
     for key, sec in h.botty_sections.items():
-        names = " ".join(f"`{h.prefix} {c.qualified_name}`" for c in h.botty_commands(key))
+        names = "\n".join(h.line_for(command) for command in h.botty_commands(key))
         e.add_field(name=f"{sec['emoji']} {sec['label']}", value=f"{names}\n*{sec['description']}*", inline=False)
 
     if h.bottyrpg_on:
