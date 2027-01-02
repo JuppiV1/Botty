@@ -35,11 +35,11 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "description": "Talk to the AI. Mention me, or turn on continuous chat.",
         "commands": ["con", "coff", "roast", "status", "about", "help"],
     },
-    "admin": {
-        "label": "Botty – Admin & Owner",
-        "emoji": "🛑",
-        "description": "Bot management. Admin/Owner only.",
-        "commands": ["ai", "mode", "thinking", "reset", "tokens", "clean", "hotfix", "shutdown", "resetcd"],
+    "moderation": {
+        "label": "Botty – Server Moderation",
+        "emoji": "🧹",
+        "description": "Server moderation tools for administrators.",
+        "commands": ["clean"],
     },
     "utility": {
         "label": "Botty – Cooldowns",
@@ -52,6 +52,17 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "emoji": "⚔️",
         "description": "Join cooperative boss battles, earn Trial medals, and spend them in the Trial shop.",
         "commands": ["trial", "trialspawn", "trials", "trialjoin", "trialmembers", "trialstart", "trialattack", "trialstatus", "trialstamina", "trialpublic", "trialprivate", "trialkick", "trialmedals", "trialshop", "trialbuy"],
+    },
+}
+
+# Commands restricted to the configured bot owner. These never appear in normal help.
+OWNER_BOTTY_SECTIONS: dict[str, dict] = {
+    "owner": {
+        "label": "Botty – Owner Controls",
+        "emoji": "🔒",
+        "description": "Private Botty controls. Only the configured bot owner can use these.",
+        "commands": ["ai", "mode", "thinking", "reset", "tokens", "hotfix",
+                     "shutdown", "resetcd", "ownerhelp"],
     },
 }
 
@@ -156,6 +167,14 @@ RPG_SECTIONS: dict[str, dict] = {
         "description": "Every visible Game Master command, including nested city, God, moderation, economy and event tools.",
         "game_master_only": True,
         "dynamic_gm": True,
+        "commands": [],
+    },
+    "rpg-owner": {
+        "label": "BottyRPG – Owner Utilities",
+        "emoji": "🔐",
+        "description": "Private internal owner commands.",
+        "owner_only": True,
+        "dynamic_owner": True,
         "commands": [],
     },
     "rpg-admin": {
