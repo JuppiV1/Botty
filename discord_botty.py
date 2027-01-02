@@ -145,11 +145,11 @@ class Botty(*_BotBase):
 
     async def get_context(self, message, *, cls=None):
         """Resolve both compact and spaced command names for every Botty command."""
-        from bottyrpg.utils.command_aliases import rewrite_spaced_command
+        from bottyrpg.utils.command_aliases import command_name_map, rewrite_spaced_command
 
         original_content = message.content
         message.content = rewrite_spaced_command(
-            original_content, BOT_PREFIX, self.all_commands
+            original_content, BOT_PREFIX, command_name_map(self)
         )
         try:
             context_class = cls
