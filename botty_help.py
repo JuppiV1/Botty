@@ -236,7 +236,7 @@ _COMMAND_WORDS = tuple(sorted({
     "monster", "money", "name", "offer", "open", "oil", "partners", "pending",
     "pet", "pixelfy", "player", "pray", "profile", "public", "private", "purchase",
     "pvp", "quest", "raid", "race", "remind", "remove", "rename", "reset", "reward",
-    "richest", "rpg", "roulette", "sell", "score", "server", "set", "shop", "shophistory",
+    "richest", "rpg", "roulette", "sell", "score", "server", "set", "shop",
     "spawn", "spawns", "stats", "status", "stamina", "start", "steal", "streak",
     "support", "talk", "time", "timers", "token", "tokens", "trade", "trader",
     "trading", "trades", "trial", "tournament", "type", "unfollow", "unmake",
@@ -245,7 +245,7 @@ _COMMAND_WORDS = tuple(sorted({
     "monster", "remind", "reminder", "reminders", "stats", "toggle", "top",
     "adventures", "trials", "followers", "boosters", "spawns", "games", "children",
     "badges", "offers", "commands", "aliases", "database", "cooldown", "cooldowns",
-    "ai", "botty", "gm", "owner",
+    "ai", "botty", "gm", "owner", "cd", "cache",
 }, key=lambda word: (-len(word), word)))
 
 
