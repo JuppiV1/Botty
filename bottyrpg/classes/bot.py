@@ -376,8 +376,19 @@ class BottyRPGMixin:
         return items
 
     async def get_context(self, message, *, cls=None):
-        """Overrides the default Context with a custom Context"""
-        return await super().get_context(message, cls=Context)
+        """Build RPG contexts after resolving spaced command names."""
+        from bottyrpg.utils.command_aliases import rewrite_spaced_command
+
+        original_content = message.content
+        prefix = self.config.bot.global_prefix
+        if isinstance(prefix, str):
+            message.content = rewrite_spaced_command(
+                original_content, prefix, self.all_commands
+            )
+        try:
+            return await super().get_context(message, cls=Context)
+        finally:
+            message.content = original_content
 
     async def wait_for_dms(self, check, timeout=30):
         """
