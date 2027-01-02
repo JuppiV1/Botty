@@ -16,7 +16,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from botty_helpers import build_rpg_roast_context, clean_output, fix_mention, split_message
+from botty_helpers import build_rpg_roast_context, clean_output, fix_mention, resolve_ai_question, split_message
 
 try:
     from bottyrpg.classes.bot import BottyRPGMixin
@@ -390,12 +390,17 @@ async def on_message(message):
 
         # AI only responds when directly mentioned or when this user enabled /con.
         # Prefix-looking ordinary messages are never treated as AI prompts.
-        if bot.user in message.mentions:
-            mention_str = f'<@{bot.user.id}>'
-            mention_nick_str = f'<@!{bot.user.id}>'
-            question = content.replace(mention_str, '').replace(mention_nick_str, '').strip()
-        elif user_id in chat_mode_users and chat_mode_users[user_id] == message.channel.id:
-            question = content
+        mention_str = f'<@{bot.user.id}>'
+        mention_nick_str = f'<@!{bot.user.id}>'
+        question = resolve_ai_question(
+            content,
+            bot_mentioned=bot.user in message.mentions,
+            chat_mode_enabled=(
+                user_id in chat_mode_users
+                and chat_mode_users[user_id] == message.channel.id
+            ),
+            mention_tokens=(mention_str, mention_nick_str),
+        )
 
         if not question:
             return
