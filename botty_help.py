@@ -465,12 +465,12 @@ class HelpContext:
                 if "is_owner.<locals>" in lowered or "is_rpg_admin" in lowered:
                     return True
             current = getattr(current, "parent", None)
-        return bool(cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin"))
+        return bool(cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin", "Jishaku"))
 
     def is_owner_command(self, cmd: commands.Command) -> bool:
         """Owner cog commands and commands with explicit owner checks are private."""
         return self._has_owner_check(cmd) or bool(
-            cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin")
+            cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin", "Jishaku")
         )
 
     @staticmethod
