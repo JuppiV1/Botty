@@ -70,3 +70,39 @@ def test_trial_readable_and_short_forms_resolve_to_real_commands():
 def test_unknown_trial_subcommand_still_resolves_to_trial_root_not_ai():
     names = {"trial", "trialspawn", "trialmembers"}
     assert rewrite_spaced_command("b trial nonsense", "b", names) == "btrial nonsense"
+
+
+
+def test_short_aliases_are_registered_for_root_and_nested_commands():
+    from bottyrpg.utils.command_aliases import register_short_aliases
+
+    class FakeCommand:
+        def __init__(self, name):
+            self.name = name
+            self.aliases = []
+
+    class FakeContainer:
+        def __init__(self, commands):
+            self.commands = commands
+            self.all_commands = {command.name: command for command in commands}
+
+    create = FakeCommand("create")
+    crates = FakeCommand("crates")
+    spawn = FakeCommand("spawn")
+    status = FakeCommand("status")
+    group = FakeContainer([spawn, status])
+    group.name = "trial"
+    group.aliases = []
+    group.all_commands["spawn"] = spawn
+    group.all_commands["status"] = status
+    group.commands = [spawn, status]
+
+    root = FakeContainer([create, crates, group])
+    register_short_aliases(root)
+
+    assert root.all_commands["cre"] is create
+    assert root.all_commands["cra"] is crates
+    assert group.all_commands["sp"] is spawn
+    assert group.all_commands["st"] is status
+    assert "cre" in create.aliases
+    assert "sp" in spawn.aliases
