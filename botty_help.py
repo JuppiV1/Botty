@@ -865,6 +865,8 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
 
         # 2) a concrete command (supports sub-commands: "guild create")
         cmd = self.bot.get_command(low)
+        if cmd is not None and h.is_owner_command(cmd) and not owner_mode:
+            cmd = None
         owner_private = cmd is not None and h.is_owner_command(cmd)
         owner_can_view_hidden = owner_mode and h.is_owner and (
             owner_private or bool(cmd.cog and cmd.cog.qualified_name == "Owner")
