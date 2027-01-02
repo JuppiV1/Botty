@@ -44,3 +44,29 @@ def test_on_message_command_gate_skips_ai_for_spaced_command():
             return FakeContext()
 
     assert asyncio.run(is_command_message(FakeBot(), object())) is True
+
+
+def test_short_unique_prefix_resolves_and_ambiguous_prefix_does_not():
+    assert rewrite_spaced_command("b he", "b", {"help", "create"}) == "bhelp"
+    assert rewrite_spaced_command("b cr", "b", {"create", "crates"}) == "b cr"
+
+
+def test_trial_readable_and_short_forms_resolve_to_real_commands():
+    names = {
+        "trial", "trialspawn", "trialjoin", "trials", "trialmembers",
+        "trialattack", "trialpublic", "trialprivate",
+        "triallobby", "tlobby", "tmem", "ta", "pub", "priv",
+    }
+    assert rewrite_spaced_command("b trial", "b", names) == "btrial"
+    assert rewrite_spaced_command("b trial lobby", "b", names) == "btriallobby"
+    assert rewrite_spaced_command("b trial members", "b", names) == "btrialmembers"
+    assert rewrite_spaced_command("b trial pub", "b", names) == "btrialpublic"
+    assert rewrite_spaced_command("b trial priv", "b", names) == "btrialprivate"
+    assert rewrite_spaced_command("b pub", "b", names) == "btrialpublic"
+    assert rewrite_spaced_command("b priv", "b", names) == "btrialprivate"
+    assert rewrite_spaced_command("b ta", "b", names) == "btrialattack"
+
+
+def test_unknown_trial_subcommand_still_resolves_to_trial_root_not_ai():
+    names = {"trial", "trialspawn", "trialmembers"}
+    assert rewrite_spaced_command("b trial nonsense", "b", names) == "btrial nonsense"
