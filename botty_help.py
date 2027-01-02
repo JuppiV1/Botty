@@ -616,7 +616,8 @@ def build_home(h: HelpContext) -> discord.Embed:
             ("Private owner controls and administration tools. " if h.owner_mode else
              "I'm an AI chat bot **and** a full RPG. ")
             + "Use the categories below to browse commands, "
-            + f"or `{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>` for details. "
+            + f"or `{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>` for details "
+            + f"(`{h.prefix}{'ownerhelp' if h.owner_mode else 'help'}` also works). "
             + ("" if h.owner_mode else f"Slash form: `/help topic:<command or module>`. ")
             + f"My prefix is `{h.prefix}`."
         ),
@@ -764,7 +765,13 @@ def build_command_help(h: HelpContext, cmd: commands.Command) -> discord.Embed:
         body = getattr(cmd, "description", "") or cmd.help or "No help available"
         colour = COLOR.value
     readable = h.readable_command_name(cmd) if idle else cmd.qualified_name
+    compact_name = cmd.qualified_name.replace(" ", "")
     e = discord.Embed(title=f"{cog_tag}{pre} {readable}{sig}", description=body[:4000], color=colour)
+    e.add_field(
+        name="Full forms",
+        value=f"`{pre} {readable}{sig}` / `{pre}{compact_name}{sig}`",
+        inline=False,
+    )
     if cmd.aliases:
         alias_lines = []
         for alias in cmd.aliases:
