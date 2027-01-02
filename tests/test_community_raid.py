@@ -125,3 +125,17 @@ def test_trial_commands_have_short_aliases():
     assert "tstart" in CommunityRaids.trial_start.aliases
     assert "tj" in CommunityRaids.trial_join.aliases
     assert "ta" in CommunityRaids.trial_attack.aliases
+
+
+
+def test_trial_member_lobby_and_no_id_commands_are_registered():
+    from bottyrpg.cogs.community_raid import CommunityRaids
+
+    assert "triallobby" in CommunityRaids.trial_members.aliases
+    assert "tlobby" in CommunityRaids.trial_members.aliases
+    assert "tmem" in CommunityRaids.trial_members.aliases
+    assert "pub" in CommunityRaids.trial_public.aliases
+    assert "priv" in CommunityRaids.trial_private.aliases
+    assert CommunityRaids.trial_attack.clean_params["code"].default is None
+    assert CommunityRaids.trial_public.clean_params["code"].default is None
+    assert CommunityRaids.trial_private.clean_params["code"].default is None
