@@ -356,3 +356,47 @@ def test_help_splits_compact_command_names(command_name, expected):
         callback = lambda self: None
 
     assert HelpContext.readable_command_name(FakeCommand()) == expected
+
+
+
+def test_owner_help_response_is_sent_by_dm_not_to_the_channel():
+    from types import SimpleNamespace
+    from botty_help import BottyHelp
+
+    class FakeAuthor:
+        def __init__(self):
+            self.dm_messages = []
+
+        async def send(self, content=None, embed=None):
+            self.dm_messages.append(content or embed)
+            return "dm-message"
+
+    class FakeMessage:
+        def __init__(self):
+            self.reactions = []
+
+        async def add_reaction(self, emoji):
+            self.reactions.append(emoji)
+
+    class FakeContext:
+        def __init__(self):
+            self.author = FakeAuthor()
+            self.guild = object()
+            self.message = FakeMessage()
+            self.channel_messages = []
+
+        async def send(self, content=None, embed=None, ephemeral=False):
+            self.channel_messages.append(content or embed)
+            return "channel-message"
+
+    ctx = FakeContext()
+    result = asyncio.run(
+        BottyHelp._send_help_response(
+            SimpleNamespace(), ctx, True, content="private owner controls"
+        )
+    )
+
+    assert result == "dm-message"
+    assert ctx.author.dm_messages == ["private owner controls"]
+    assert ctx.channel_messages == []
+    assert ctx.message.reactions == ["📬"]
