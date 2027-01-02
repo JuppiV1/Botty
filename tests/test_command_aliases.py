@@ -146,9 +146,9 @@ def test_commands_without_unique_prefixes_still_get_short_aliases():
 
     register_short_aliases(root)
 
-    assert root.all_commands["dv"] is adventure
+    assert root.all_commands["d"] is adventure
     assert root.all_commands["as"] is adventure_status
-    assert "dv" in adventure.aliases
+    assert "d" in adventure.aliases
     assert "as" in adventure_status.aliases
 
 
