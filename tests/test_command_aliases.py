@@ -55,7 +55,7 @@ def test_on_message_command_gate_skips_ai_for_spaced_command():
 
 
 def test_short_unique_prefix_resolves_and_ambiguous_prefix_does_not():
-    assert rewrite_spaced_command("b he", "b", {"help", "create"}) == "bhelp"
+    assert rewrite_spaced_command("b h", "b", {"help", "create"}) == "bhelp"
     assert rewrite_spaced_command("b cr", "b", {"create", "crates"}) == "b cr"
 
 
