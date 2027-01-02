@@ -131,11 +131,6 @@ def _set_command_tree_case_insensitive(bot):
     for command in bot.commands:
         apply(command)
 
-    # Give every root command and every nested subcommand a collision-free short form.
-    # Explicit aliases (for example ta/tm/tsp) take precedence over generated prefixes.
-    if BOTTYRPG_ENABLED:
-        from bottyrpg.utils.command_aliases import register_short_aliases
-        register_short_aliases(bot)
 
 
 class Botty(*_BotBase):
@@ -147,6 +142,25 @@ class Botty(*_BotBase):
         if BOTTYRPG_ENABLED:
             self.init_bottyrpg()
             self.config.bot.global_prefix = BOT_PREFIX
+
+    async def get_context(self, message, *, cls=None):
+        """Resolve both compact and spaced command names for every Botty command."""
+        from bottyrpg.utils.command_aliases import rewrite_spaced_command
+
+        original_content = message.content
+        message.content = rewrite_spaced_command(
+            original_content, BOT_PREFIX, self.all_commands
+        )
+        try:
+            context_class = cls
+            if context_class is None and BOTTYRPG_ENABLED:
+                from bottyrpg.classes.context import Context as RPGContext
+                context_class = RPGContext
+            if context_class is None:
+                return await commands.Bot.get_context(self, message)
+            return await commands.Bot.get_context(self, message, cls=context_class)
+        finally:
+            message.content = original_content
 
     async def close(self):
         await super().close()
@@ -187,6 +201,16 @@ class Botty(*_BotBase):
         except Exception:
             import traceback
             print('Unified help FAILED to load:')
+            traceback.print_exc()
+
+        # Register a short alias for every command after all extensions are loaded.
+        # This also runs when BottyRPG is disabled, so Botty's own commands keep their shortcuts.
+        try:
+            from bottyrpg.utils.command_aliases import register_short_aliases
+            register_short_aliases(self)
+        except Exception:
+            import traceback
+            print('Command shortcut registration FAILED:')
             traceback.print_exc()
 
         # Sync application commands
@@ -364,25 +388,14 @@ async def on_message(message):
         content = message.content.strip()
         question = None
 
-        # Determine if message is meant for the AI chatbot
-        if content.startswith(BOT_PREFIX):
-            rest = content[len(BOT_PREFIX):]
-            parts = rest.split()
-            if not parts or parts[0].lower() in bot.all_commands:
-                return  # bare prefix, or a real command (already handled by process_commands)
-            # A letter/number prefix (like "b") would otherwise hijack every message that merely starts
-            # with that letter ("bro what", "bad day"...). For those, require "<prefix> <question>" (a space).
-            if not (BOT_PREFIX[-1:].isalnum() and not rest[:1].isspace()):
-                question = content
-
-        if question:
-            pass
-        elif user_id in chat_mode_users and chat_mode_users[user_id] == message.channel.id:
-            question = content
-        elif bot.user in message.mentions:
+        # AI only responds when directly mentioned or when this user enabled /con.
+        # Prefix-looking ordinary messages are never treated as AI prompts.
+        if bot.user in message.mentions:
             mention_str = f'<@{bot.user.id}>'
             mention_nick_str = f'<@!{bot.user.id}>'
             question = content.replace(mention_str, '').replace(mention_nick_str, '').strip()
+        elif user_id in chat_mode_users and chat_mode_users[user_id] == message.channel.id:
+            question = content
 
         if not question:
             return
