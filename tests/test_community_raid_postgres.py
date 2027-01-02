@@ -61,6 +61,21 @@ def test_community_raid_tables_and_medal_balance_on_postgres():
                     "INSERT INTO botty_trial_participants (trial_code, user_id) VALUES ('KICKTEST', 9001)"
                 )
                 await conn.execute(
+                    "INSERT INTO botty_trials "
+                    "(code, guild_id, channel_id, creator_id, boss_name, boss_level, max_hp, current_hp) "
+                    "VALUES ('LATEST', 1, 1, 9000, 'Latest Boss', 2, 200, 200)"
+                )
+                await conn.execute(
+                    "INSERT INTO botty_trial_participants (trial_code, user_id) "
+                    "VALUES ('KICKTEST', 9000), ('LATEST', 9000)"
+                )
+                await conn.execute(
+                    "UPDATE botty_trial_participants SET joined_at=NOW() - INTERVAL '1 hour' "
+                    "WHERE trial_code='KICKTEST' AND user_id=9000"
+                )
+                assert (await cog._latest_joined_trial(9000))["code"] == "LATEST"
+                assert (await cog._latest_owned_trial(9000))["code"] == "LATEST"
+                await conn.execute(
                     "DELETE FROM botty_trial_participants WHERE trial_code='KICKTEST' AND user_id=9001"
                 )
                 await conn.execute(
