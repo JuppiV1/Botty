@@ -348,9 +348,8 @@ async def on_message(message):
     processing.add(message.id)
 
     try:
-        await bot.process_commands(message)
-        from bottyrpg.utils.command_aliases import is_command_message
-        if await is_command_message(bot, message):
+        from bottyrpg.utils.command_aliases import process_commands_and_check
+        if await process_commands_and_check(bot, message):
             return
 
         # AI muted: never answer unknown commands, mentions or chat-mode messages
