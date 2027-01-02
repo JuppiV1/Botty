@@ -83,3 +83,22 @@ def build_rpg_roast_context(profile, equipped_items=()):
     lines.append(f"Total equipped damage: {total_damage:g}")
     lines.append(f"Total equipped armor: {total_armor:g}")
     return "\n".join(lines)
+
+
+
+def resolve_ai_question(
+    content: str,
+    *,
+    bot_mentioned: bool,
+    chat_mode_enabled: bool,
+    mention_tokens=(),
+):
+    """Only accept an explicit Botty mention or a user's enabled /con session."""
+    if bot_mentioned:
+        question = content
+        for token in mention_tokens:
+            question = question.replace(token, "")
+        return question.strip() or None
+    if chat_mode_enabled:
+        return content.strip() or None
+    return None

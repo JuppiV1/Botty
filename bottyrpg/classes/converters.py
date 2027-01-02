@@ -127,22 +127,34 @@ class IntGreaterThan(commands.Converter):
 
 
 class CrateRarity(commands.Converter):
-    async def convert(self, ctx, arg) -> str:
-        stuff = arg.lower()
-        rarities = {
-            "c": "common",
-            "u": "uncommon",
-            "r": "rare",
-            "m": "magic",
-            "e": "magic",
-            "epic": "magic",
-            "l": "legendary",
-            "myst": "mystery",
-        }
-        rarity = rarities.get(stuff, stuff)
-        if rarity not in rarities.values():
+    """Normalize every supported rarity spelling to its database column name."""
+
+    ALIASES = {
+        "c": "common",
+        "common": "common",
+        "u": "uncommon",
+        "uncommon": "uncommon",
+        "r": "rare",
+        "rare": "rare",
+        "m": "magic",
+        "e": "magic",
+        "magic": "magic",
+        "epic": "magic",
+        "l": "legendary",
+        "legendary": "legendary",
+        "myst": "mystery",
+        "mystery": "mystery",
+    }
+
+    @classmethod
+    def normalize(cls, arg: str) -> str:
+        rarity = cls.ALIASES.get(str(arg).strip().casefold())
+        if rarity is None:
             raise InvalidCrateRarity()
         return rarity
+
+    async def convert(self, ctx, arg) -> str:
+        return self.normalize(arg)
 
 
 class CoinSide(commands.Converter):

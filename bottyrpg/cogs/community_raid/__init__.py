@@ -94,7 +94,7 @@ def make_trial_embed(
             f"**State:** {'Battle started' if started else 'Waiting for players'}\n"
             f"**Expires:** {expiry_text}\n\n"
             f"**Lobby roster:** {roster_text}\n\n"
-            + ("Attack with `btrialattack <id>`. " if started else "The Trial Lead can start with `btrialstart <id>`. ")
+            + ("Attack with `b trial attack`. " if started else "The Trial Lead can start with `b trial start <id>`. ")
             + "Each attack costs 1 stamina. Stamina regenerates by 1 every 10 minutes up to 5."
         ),
         colour=discord.Colour.dark_purple(),
@@ -281,6 +281,25 @@ class CommunityRaids(commands.Cog):
             "SELECT count(*) FROM botty_trial_participants WHERE trial_code=$1;", code
         ) or 0
 
+    async def _latest_joined_trial(self, user_id: int):
+        """Return the most recently joined active Trial for no-ID member actions."""
+        return await self.bot.pool.fetchrow(
+            "SELECT t.* FROM botty_trials t "
+            "JOIN botty_trial_participants p ON p.trial_code=t.code "
+            "WHERE p.user_id=$1 AND t.status='active' AND t.expires_at > NOW() "
+            "ORDER BY p.joined_at DESC LIMIT 1;",
+            user_id,
+        )
+
+    async def _latest_owned_trial(self, user_id: int):
+        """Return the user's newest active Trial for no-ID lead actions."""
+        return await self.bot.pool.fetchrow(
+            "SELECT * FROM botty_trials WHERE creator_id=$1 "
+            "AND status='active' AND expires_at > NOW() "
+            "ORDER BY created_at DESC LIMIT 1;",
+            user_id,
+        )
+
     async def _participant_roster(self, code: str) -> list[str]:
         rows = await self.bot.pool.fetch(
             "SELECT user_id FROM botty_trial_participants WHERE trial_code=$1 ORDER BY joined_at;",
@@ -349,7 +368,7 @@ class CommunityRaids(commands.Cog):
                     "INSERT INTO botty_trial_participants (trial_code, user_id) VALUES ($1, $2);",
                     code, user.id,
                 )
-        return True, "You joined the Trial. Use btrialattack to attack the boss!"
+        return True, "You joined the Trial. Use b trial attack to attack the boss!"
 
     async def _interaction_join(self, interaction, code):
         # Acknowledge the component immediately; DB work and message refresh can exceed 3 seconds.
@@ -484,7 +503,22 @@ class CommunityRaids(commands.Cog):
             except discord.HTTPException:
                 pass
 
-    @commands.command(name="trialspawn", aliases=["tsp"], help="Spawn a random-level Trial boss. Everyone has a 2-hour cooldown. Usage: btrialspawn [max_players] (owner may set 1–100; default 10).")
+    @commands.command(name="trial", help="Trial command group. Try: b trial spawn, b trial join <id>, b trial lobby, b trial attack.")
+    async def trial_root(self, ctx):
+        prefix = ctx.clean_prefix
+        await ctx.send(
+            "Trial commands\n"
+            f"{prefix} trial spawn — spawn a private Trial\n"
+            f"{prefix} trial join <id> — join a Trial\n"
+            f"{prefix} trial lobby / {prefix} trial members — show your current Trial roster\n"
+            f"{prefix} trial attack / {prefix} ta — attack your most recently joined Trial\n"
+            f"{prefix} trial pub / {prefix} pub — make your newest Trial public\n"
+            f"{prefix} trial priv / {prefix} priv — make your newest Trial private\n"
+            f"{prefix} trials — list public Trials\n"
+            f"{prefix} tm — check stamina"
+        )
+
+    @commands.command(name="trialspawn", aliases=["tsp"], help="Spawn a random-level Trial boss. Everyone has a 2-hour cooldown. Usage: b trial spawn [max_players] (owner may set 1–100; default 10).")
     async def trial_spawn(self, ctx, max_players: int | None = None):
         """Spawn a persistent Trial. Only the bot owner can override the default player cap."""
         is_owner = await self.bot.is_owner(ctx.author)
@@ -521,10 +555,22 @@ class CommunityRaids(commands.Cog):
                     code, ctx.guild.id if ctx.guild else 0, ctx.channel.id, ctx.author.id,
                     boss, level, hp, capacity,
                 )
+                # The Trial Lead is automatically in their own lobby when they have a character.
+                has_character = await conn.fetchval(
+                    'SELECT 1 FROM profile WHERE "user"=$1;', ctx.author.id
+                )
+                if has_character:
+                    await conn.execute(
+                        "INSERT INTO botty_trial_participants (trial_code, user_id) VALUES ($1, $2) "
+                        "ON CONFLICT (trial_code, user_id) DO NOTHING;",
+                        code, ctx.author.id,
+                    )
         trial = await self._trial(code)
+        participants = await self._participant_count(code)
+        roster = await self._participant_roster(code)
         view = TrialView(self, code, is_public=False)
         try:
-            message = await ctx.send(embed=make_trial_embed(trial, 0), view=view)
+            message = await ctx.send(embed=make_trial_embed(trial, participants, roster), view=view)
         except discord.HTTPException:
             await self.bot.pool.execute("UPDATE botty_trials SET status='interrupted', ended_at=NOW() WHERE code=$1;", code)
             raise
@@ -533,13 +579,13 @@ class CommunityRaids(commands.Cog):
         try:
             await ctx.author.send(
                 f"Your Trial **{boss} (Level {level})** has spawned. Trial ID: `{code}`. "
-                f"Share this ID so players can join with `btrialjoin {code}`."
+                f"Share this ID so players can join with `b trial join {code}`."
             )
         except discord.Forbidden:
             await ctx.send("I couldn't DM you. Your Trial ID is shown here: " + f"`{code}`")
         await ctx.send(f"Trial **{boss}** spawned (Level **{level}**, **{hp:,} HP**). ID sent by DM.")
 
-    @commands.command(name="trialjoin", aliases=["tj"], help="Join a Trial by its ID. Usage: btrialjoin <id>.")
+    @commands.command(name="trialjoin", aliases=["tj"], help="Join a Trial by its ID. Usage: b trial join <id>.")
     async def trial_join(self, ctx, code: str):
         ok, message = await self._join(ctx.author, code)
         await ctx.send(message)
@@ -577,15 +623,49 @@ class CommunityRaids(commands.Cog):
         await ctx.send(f"Trial `{code.upper()}` is now {'public' if public else 'private'}.")
         await self._refresh_message(code.upper())
 
-    @commands.command(name="trialprivate", aliases=["tpriv"], help="Make your Trial private. Usage: btrialprivate <id>.")
-    async def trial_private(self, ctx, code: str):
+    @commands.command(name="trialprivate", aliases=["tpriv", "priv", "trialpriv"], help="Make your newest active Trial private. Optional: supply a Trial ID.")
+    async def trial_private(self, ctx, code: str | None = None):
+        if code is None:
+            trial = await self._latest_owned_trial(ctx.author.id)
+            if trial is None:
+                return await ctx.send("You don't have an active Trial to make private.")
+            code = trial["code"]
         await self._set_visibility(ctx, code, False)
 
-    @commands.command(name="trialpublic", aliases=["tpub"], help="Make your Trial public. Usage: btrialpublic <id>.")
-    async def trial_public(self, ctx, code: str):
+    @commands.command(name="trialpublic", aliases=["tpub", "pub", "trialpub"], help="Make your newest active Trial public. Optional: supply a Trial ID.")
+    async def trial_public(self, ctx, code: str | None = None):
+        if code is None:
+            trial = await self._latest_owned_trial(ctx.author.id)
+            if trial is None:
+                return await ctx.send("You don't have an active Trial to make public.")
+            code = trial["code"]
         await self._set_visibility(ctx, code, True)
 
-    @commands.command(name="trialstart", aliases=["tstart"], help="Start your Trial and lock its lobby. Usage: btrialstart <id>.")
+    @commands.command(name="trialmembers", aliases=["tlobby", "tmem", "triallobby"], help="Show the roster of your most recently joined active Trial.")
+    async def trial_members(self, ctx, code: str | None = None):
+        if code is None:
+            trial = await self._latest_joined_trial(ctx.author.id)
+            if trial is None:
+                return await ctx.send("You're not in an active Trial. Join one with b trial join <id>.")
+            code = trial["code"]
+        else:
+            trial = await self._trial(code)
+        if trial is None:
+            return await ctx.send("That Trial does not exist or has ended.")
+        if not trial["is_public"] and trial["creator_id"] != ctx.author.id:
+            joined = await self.bot.pool.fetchval(
+                "SELECT 1 FROM botty_trial_participants WHERE trial_code=$1 AND user_id=$2;",
+                code.upper(), ctx.author.id,
+            )
+            if not joined:
+                return await ctx.send("That is a private Trial. Join it with its ID before viewing the lobby.")
+        count = await self._participant_count(code.upper())
+        roster = await self._participant_roster(code.upper())
+        embed = make_trial_embed(trial, count, roster)
+        embed.title = f"👥 Trial Lobby — {trial['boss_name']}"
+        await ctx.send(embed=embed)
+
+    @commands.command(name="trialstart", aliases=["tstart"], help="Start your Trial and lock its lobby. Usage: b trial start <id>.")
     async def trial_start(self, ctx, code: str):
         code = code.upper()
         trial = await self._trial(code)
@@ -608,7 +688,7 @@ class CommunityRaids(commands.Cog):
         await self._refresh_message(code)
         await ctx.send(f"⚔️ Trial `{code}` has started! The lobby is now locked.")
 
-    @commands.command(name="trialkick", aliases=["tk"], help="Remove and block a player from your waiting Trial. Usage: btrialkick <id> @member.")
+    @commands.command(name="trialkick", aliases=["tk"], help="Remove and block a player from your waiting Trial. Usage: b trial kick <id> @member.")
     async def trial_kick(self, ctx, code: str, member: discord.Member):
         code = code.upper()
         async with self.bot.pool.acquire() as conn:
@@ -639,15 +719,21 @@ class CommunityRaids(commands.Cog):
         await self._refresh_message(code)
         await ctx.send(f"Removed {member.mention} from Trial `{code}` and blocked them from rejoining.")
 
-    @commands.command(name="trialattack", aliases=["ta"], help="Spend one stamina to attack a joined Trial. Usage: btrialattack <id>.")
-    async def trial_attack(self, ctx, code: str):
+    @commands.command(name="trialattack", aliases=["ta"], help="Spend one stamina to attack. Uses your most recently joined active Trial; an ID is optional.")
+    async def trial_attack(self, ctx, code: str | None = None):
+        if code is None:
+            trial = await self._latest_joined_trial(ctx.author.id)
+            if trial is None:
+                return await ctx.send("You're not in an active Trial. Join one with b trial join <id>.")
+            code = trial["code"]
+        code = code.upper()
         ok, message, _ = await self._attack(ctx.author, code)
         await ctx.send(message)
-        await self._refresh_message(code.upper())
+        await self._refresh_message(code)
         if ok and "final blow" in message:
-            await self._post_victory(code.upper())
+            await self._post_victory(code)
 
-    @commands.command(name="trialstatus", aliases=["tst"], help="Show a Trial's status. Usage: btrialstatus <id>.")
+    @commands.command(name="trialstatus", aliases=["tst"], help="Show a Trial's status. Usage: b trial status <id>.")
     async def trial_status(self, ctx, code: str):
         trial = await self._trial(code)
         if not trial:
@@ -699,7 +785,7 @@ class CommunityRaids(commands.Cog):
     async def trial_shop(self, ctx):
         embed = discord.Embed(title="🏅 Trial Shop", colour=discord.Colour.gold())
         embed.description = "\n".join(
-            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix}trialbuy {key}"
+            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix} trial buy {key}"
             for key, item in SHOP.items()
         )
         balance = await self.bot.pool.fetchval(
@@ -708,7 +794,7 @@ class CommunityRaids(commands.Cog):
         embed.set_footer(text=f"Your balance: {balance} medals")
         await ctx.send(embed=embed)
 
-    @commands.command(name="trialbuy", aliases=["tbuy"], help="Spend Trial medals on boosters. Usage: btrialbuy <time|luck|money> [amount].")
+    @commands.command(name="trialbuy", aliases=["tbuy"], help="Spend Trial medals on boosters. Usage: b trial buy <time|luck|money> [amount].")
     async def trial_buy(self, ctx, item: str, amount: int = 1):
         item = item.lower()
         if item not in SHOP or not 1 <= amount <= 100:

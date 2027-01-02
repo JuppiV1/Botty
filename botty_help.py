@@ -1,25 +1,21 @@
 """
-Unified help for Botty + BottyRPG.
+Categorized help for public Botty + BottyRPG commands, with a separate owner-only help command.
 
-One command (`<prefix>help` or `/help`, plus the legacy alias `<prefix>rpghelp`) that covers
-everything the bot can do.  <prefix> is whatever BOT_PREFIX is set to in discord_botty.py -- every
-command name, example and footer in the help is rendered with the live prefix, so changing it
-there changes it here too.
+    <prefix>help                 -> public command categories and menus
+    <prefix>help <category>      -> list commands in a category
+    <prefix>help <command>       -> detailed help for one public command
+    <prefix>ownerhelp            -> private owner controls and owner-only RPG tools
+    (slash form: /help topic:<category or command>)
 
-    <prefix>help                 -> overview + dropdown menus (Botty sections and every BottyRPG module)
-    <prefix>help <module>        -> list of commands in a module   (e.g. adventure, guild, crates)
-    <prefix>help <command>       -> detailed help for one command  (e.g. mode, adventure, guild create)
-    (slash form: /help topic:<module or command>)
-
-Botty's own commands (chat / admin) and the BottyRPG game commands live in the
-same menu.  If the BottyRPG module is not running (Postgres/Redis down or
-BOTTYRPG_ENABLED=0) the help simply shows the Botty part.
+The public help never lists owner-only commands. The owner help command is prefix-only
+and restricted to the configured bot owner.
 """
 from __future__ import annotations
 
 import difflib
 import math
 import os
+from functools import lru_cache
 from typing import Callable, Optional
 
 import discord
@@ -35,23 +31,34 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "description": "Talk to the AI. Mention me, or turn on continuous chat.",
         "commands": ["con", "coff", "roast", "status", "about", "help"],
     },
-    "admin": {
-        "label": "Botty – Admin & Owner",
-        "emoji": "🛑",
-        "description": "Bot management. Admin/Owner only.",
-        "commands": ["ai", "mode", "thinking", "reset", "tokens", "clean", "hotfix", "shutdown", "resetcd"],
+    "moderation": {
+        "label": "Botty – Server Moderation",
+        "emoji": "🧹",
+        "description": "Server moderation tools for administrators.",
+        "commands": ["clean"],
     },
     "utility": {
         "label": "Botty – Cooldowns",
         "emoji": "⏳",
-        "description": "Check your personal cooldowns. Owners can reset one player's cooldowns.",
+        "description": "Check your active personal cooldowns.",
         "commands": ["cd"],
     },
     "trials": {
         "label": "Botty – Community Trials",
         "emoji": "⚔️",
         "description": "Join cooperative boss battles, earn Trial medals, and spend them in the Trial shop.",
-        "commands": ["trialspawn", "trials", "trialjoin", "trialstart", "trialattack", "trialstatus", "trialstamina", "trialpublic", "trialprivate", "trialkick", "trialmedals", "trialshop", "trialbuy"],
+        "commands": ["trial", "trialspawn", "trials", "trialjoin", "trialmembers", "trialstart", "trialattack", "trialstatus", "trialstamina", "trialpublic", "trialprivate", "trialkick", "trialmedals", "trialshop", "trialbuy"],
+    },
+}
+
+# Commands restricted to the configured bot owner. These never appear in normal help.
+OWNER_BOTTY_SECTIONS: dict[str, dict] = {
+    "owner": {
+        "label": "Botty – Owner Controls",
+        "emoji": "🔒",
+        "description": "Private Botty controls. Only the configured bot owner can use these.",
+        "commands": ["ai", "mode", "thinking", "reset", "tokens", "hotfix",
+                     "shutdown", "resetcd", "ownerhelp"],
     },
 }
 
@@ -158,16 +165,21 @@ RPG_SECTIONS: dict[str, dict] = {
         "dynamic_gm": True,
         "commands": [],
     },
+    "rpg-owner": {
+        "label": "BottyRPG – Owner Utilities",
+        "emoji": "🔐",
+        "description": "Private internal owner commands.",
+        "owner_only": True,
+        "dynamic_owner": True,
+        "commands": [],
+    },
     "rpg-admin": {
         "label": "BottyRPG – Admin (owner only)",
         "emoji": "🛠️",
-        "description": "Give money, XP, levels, items, crates; set classes/races/gods; manage gods. Owner only.",
+        "description": "All owner-only BottyRPG game-management commands.",
         "owner_only": True,
-        "commands": ["gm", "gm money", "gm xp", "gm level", "gm weapon", "gm equip", "gm class",
-                     "gm race", "gm follow", "gm crate", "gm booster", "gm look", "gm raidstats",
-                     "gm create", "gm makegod", "gm unmakegod", "gm god", "gm god list", "gm god add",
-                     "gm god edit", "gm god remove", "gm godspawn", "gm godspawn list",
-                     "gm godspawn add", "gm godspawn remove"],
+        "dynamic_rpg_admin": True,
+        "commands": [],
     },
 }
 
@@ -211,6 +223,53 @@ def _add_lines_field(embed: discord.Embed, name: str, lines: list[str], limit: i
             size += len(line) + 1
 
 
+_COMMAND_WORDS = tuple(sorted({
+    "active", "adventure", "admin", "all", "abandon", "accept", "add", "avatar",
+    "background", "badges", "ban", "battle", "bet", "blackjack", "buy", "cancel",
+    "char", "character", "children", "claim", "clear", "class", "coff", "colour",
+    "create", "crate", "crates", "daily", "date", "decline", "delete", "defense",
+    "documentation", "donator", "draw", "edgy", "equip", "event", "exchange",
+    "family", "favor", "follow", "games", "give", "god", "guild", "help", "high",
+    "history", "hunger", "idle", "image", "increase", "info", "inventory", "invite",
+    "item", "items", "join", "kick", "ladder", "language", "level", "list", "love",
+    "luck", "make", "marriage", "mass", "math", "members", "medals", "me", "merge",
+    "monster", "money", "name", "offer", "open", "oil", "partners", "pending",
+    "pet", "pixelfy", "player", "pray", "profile", "public", "private", "purchase",
+    "pvp", "quest", "raid", "race", "remind", "remove", "rename", "reset", "reward",
+    "richest", "rpg", "roulette", "sell", "score", "server", "set", "shop",
+    "spawn", "spawns", "stats", "status", "stamina", "start", "steal", "streak",
+    "support", "talk", "time", "timers", "token", "tokens", "trade", "trader",
+    "trading", "trades", "trial", "tournament", "type", "unfollow", "unmake",
+    "unlist", "upgrade", "weapon", "wikipedia", "wiki", "web", "xp", "alliance",
+    "backgrounds", "events", "godless", "history",
+    "monster", "remind", "reminder", "reminders", "stats", "toggle", "top",
+    "adventures", "trials", "followers", "boosters", "spawns", "games", "children",
+    "badges", "offers", "commands", "aliases", "database", "cooldown", "cooldowns",
+    "ai", "botty", "gm", "owner", "cd", "cache",
+}, key=lambda word: (-len(word), word)))
+
+
+@lru_cache(maxsize=512)
+def _split_command_words(name: str) -> tuple[str, ...] | None:
+    """Split concatenated command names using known Botty/RPG command vocabulary."""
+    @lru_cache(maxsize=None)
+    def solve(position: int):
+        if position == len(name):
+            return ()
+        candidates = []
+        for word in _COMMAND_WORDS:
+            if name.startswith(word, position):
+                tail = solve(position + len(word))
+                if tail is not None:
+                    candidates.append((word, *tail))
+        if not candidates:
+            return None
+        return min(candidates, key=lambda parts: (len(parts), tuple(-len(part) for part in parts)))
+
+    result = solve(0)
+    return result if result and len(result) > 1 else None
+
+
 def resolve_prefix(bot: commands.Bot) -> str:
     """The live command prefix (the one set by BOT_PREFIX in discord_botty.py).
 
@@ -232,12 +291,13 @@ def resolve_prefix(bot: commands.Bot) -> str:
 class HelpContext:
     """Everything the embed builders need, resolved once per invocation."""
 
-    def __init__(self, ctx: commands.Context, status_fn: Optional[Callable[[], dict]]):
+    def __init__(self, ctx: commands.Context, status_fn: Optional[Callable[[], dict]], owner_mode: bool = False):
         self.ctx = ctx
         self.bot: commands.Bot = ctx.bot
         self.author = ctx.author
         self.status = (status_fn() if status_fn else {}) or {}
         self.prefix = resolve_prefix(self.bot)
+        self.owner_mode = owner_mode
 
     # --- permissions -------------------------------------------------------
     @property
@@ -267,10 +327,17 @@ class HelpContext:
     def can_see_cog(self, cog: commands.Cog) -> bool:
         name = cog.qualified_name
         if name == "GameMaster":
-            return self.is_game_master or self.is_owner
+            return self.is_game_master or (self.is_owner and self.owner_mode)
         if name in ("Owner", "RPGAdmin"):
-            return self.is_owner
+            return self.is_owner and self.owner_mode
         return True
+
+    @property
+    def botty_sections(self) -> dict[str, dict]:
+        sections = dict(BOTTY_SECTIONS)
+        if self.is_owner and self.owner_mode:
+            sections.update(OWNER_BOTTY_SECTIONS)
+        return sections
 
     def bottyrpg_cogs(self) -> list[commands.Cog]:
         if not self.bottyrpg_on:
@@ -283,7 +350,8 @@ class HelpContext:
                 continue
             visible = [c for c in cog.get_commands() if not c.hidden]
             if not visible and cog.qualified_name != "GameMaster":
-                continue
+                if not (self.owner_mode and self.is_owner and cog.qualified_name in ("Owner", "RPGAdmin")):
+                    continue
             out.append(cog)
         return sorted(out, key=lambda c: c.qualified_name.lower())
 
@@ -298,9 +366,53 @@ class HelpContext:
         return bool(cmd.cog) and type(cmd.cog).__module__.startswith("bottyrpg.cogs.")
 
     # --- command formatting -------------------------------------------------
+    @staticmethod
+    def readable_command_name(cmd: commands.Command) -> str:
+        """Human-readable names for flat commands whose words were historically concatenated."""
+        names = {
+            "rpgprofile": "profile",
+            "trialspawn": "trial spawn",
+            "trialjoin": "trial join",
+            "trialmembers": "trial members",
+            "trialstart": "trial start",
+            "trialattack": "trial attack",
+            "trialstatus": "trial status",
+            "trialstamina": "trial stamina",
+            "trialpublic": "trial pub",
+            "trialprivate": "trial priv",
+            "trialkick": "trial kick",
+            "trialmedals": "trial medals",
+            "trialshop": "trial shop",
+            "trialbuy": "trial buy",
+        }
+        if readable := names.get(cmd.qualified_name):
+            return readable
+        if " " in cmd.qualified_name:
+            return cmd.qualified_name
+        callback_name = getattr(getattr(cmd, "callback", None), "__name__", "")
+        parts = [part for part in callback_name.casefold().split("_") if part]
+        compact_name = cmd.qualified_name.casefold()
+        for start in range(len(parts)):
+            suffix = parts[start:]
+            if len(suffix) > 1 and "".join(suffix) == compact_name:
+                return " ".join(suffix)
+        words = _split_command_words(compact_name)
+        return " ".join(words) if words else cmd.qualified_name
+
     def botty_commands(self, section: str) -> list[commands.Command]:
+        if section == "owner":
+            # Discover every owner-gated host command dynamically so new controls
+            # automatically appear in owner help and never leak into public help.
+            out = [
+                cmd for cmd in self.bot.walk_commands()
+                if self.is_owner_command(cmd) and not self.is_bottyrpg_command(cmd)
+            ]
+            return sorted(
+                {cmd.qualified_name: cmd for cmd in out}.values(),
+                key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()),
+            )
         out = []
-        for name in BOTTY_SECTIONS[section]["commands"]:
+        for name in self.botty_sections[section]["commands"]:
             cmd = self.bot.get_command(name)
             if cmd is not None:
                 out.append(cmd)
@@ -312,11 +424,15 @@ class HelpContext:
             return {}
         out = {}
         for k, v in RPG_SECTIONS.items():
-            if v.get("owner_only") and not self.is_owner:
+            if v.get("owner_only") and not (self.is_owner and self.owner_mode):
                 continue
-            if v.get("game_master_only") and not (self.is_game_master or self.is_owner):
+            if v.get("game_master_only") and not (self.is_game_master or (self.is_owner and self.owner_mode)):
                 continue
             if v.get("dynamic") and not self.rpg_other_commands():
+                continue
+            if v.get("dynamic_owner") and not self.rpg_owner_commands():
+                continue
+            if v.get("dynamic_rpg_admin") and not self.rpg_admin_commands():
                 continue
             out[k] = v
         return out
@@ -338,6 +454,25 @@ class HelpContext:
                     seen.add(cmd.qualified_name)
                     out.append(cmd)
         return out
+
+    @staticmethod
+    def _has_owner_check(cmd: commands.Command) -> bool:
+        """Detect owner checks on a command or any parent group."""
+        current = cmd
+        while current is not None:
+            for check in getattr(current, "checks", ()):
+                name = getattr(check, "__qualname__", "") or getattr(check, "__name__", "")
+                lowered = name.lower()
+                if "is_owner.<locals>" in lowered or "is_rpg_admin" in lowered:
+                    return True
+            current = getattr(current, "parent", None)
+        return bool(cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin", "Jishaku"))
+
+    def is_owner_command(self, cmd: commands.Command) -> bool:
+        """Owner cog commands and commands with explicit owner checks are private."""
+        return self._has_owner_check(cmd) or bool(
+            cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin", "Jishaku")
+        )
 
     @staticmethod
     def _has_gm_check(cmd: commands.Command) -> bool:
@@ -365,6 +500,32 @@ class HelpContext:
                     found[cmd.qualified_name] = cmd
         return sorted(found.values(), key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()))
 
+    def rpg_admin_commands(self) -> list[commands.Command]:
+        """Discover every owner-only RPGAdmin command, including nested subcommands."""
+        if not (self.is_owner and self.owner_mode):
+            return []
+        cog = self.bot.get_cog("RPGAdmin")
+        if cog is None:
+            return []
+        return sorted(
+            cog.walk_commands(),
+            key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()),
+        )
+
+    def rpg_owner_commands(self) -> list[commands.Command]:
+        """All owner-cog commands, including intentionally hidden internal commands."""
+        if not (self.is_owner and self.owner_mode):
+            return []
+        found: dict[str, commands.Command] = {}
+        cog = self.bot.get_cog("Owner")
+        if cog is not None:
+            for cmd in cog.walk_commands():
+                found[cmd.qualified_name] = cmd
+        return sorted(
+            found.values(),
+            key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()),
+        )
+
     def rpg_other_commands(self) -> list[commands.Command]:
         """All visible commands not claimed by a curated category, including nested commands."""
         covered: set[str] = set()
@@ -373,6 +534,12 @@ class HelpContext:
                 continue
             if sec.get("dynamic_gm"):
                 covered.update(cmd.qualified_name for cmd in self.rpg_gm_commands())
+                continue
+            if sec.get("dynamic_owner"):
+                covered.update(cmd.qualified_name for cmd in self.rpg_owner_commands())
+                continue
+            if sec.get("dynamic_rpg_admin"):
+                covered.update(cmd.qualified_name for cmd in self.rpg_admin_commands())
                 continue
             for name in sec.get("commands", []):
                 cmd = self.bot.get_command(name)
@@ -389,6 +556,10 @@ class HelpContext:
             return self.rpg_other_commands()
         if sec.get("dynamic_gm"):
             return self.rpg_gm_commands()
+        if sec.get("dynamic_owner"):
+            return self.rpg_owner_commands()
+        if sec.get("dynamic_rpg_admin"):
+            return self.rpg_admin_commands()
 
         out: list[commands.Command] = []
         seen: set[str] = set()
@@ -411,43 +582,64 @@ class HelpContext:
 
     def line_for(self, cmd: commands.Command) -> str:
         sig = f" {cmd.signature}" if cmd.signature else ""
+        readable = self.readable_command_name(cmd)
+        compact_name = cmd.qualified_name.replace(" ", "")
+        full_forms = f"`{self.prefix} {readable}{sig}` / `{self.prefix}{compact_name}{sig}`"
+        short_alias = min(cmd.aliases, key=lambda alias: (len(alias), alias)) if cmd.aliases else None
+        short_forms = ""
+        if short_alias:
+            short_path = (
+                f"{cmd.parent.qualified_name} {short_alias}"
+                if cmd.parent else short_alias
+            )
+            short_compact = short_path.replace(" ", "")
+            short_forms = (
+                f" · short: `{self.prefix} {short_path}` / "
+                f"`{self.prefix}{short_compact}`"
+            )
         if self.is_bottyrpg_command(cmd):
             emoji = "💠" if isinstance(cmd, commands.Group) else "🔷"
             raw_brief = cmd.brief or cmd.short_doc or (cmd.help.splitlines()[0] if cmd.help else "")
             brief = _gettext(raw_brief) if raw_brief else "No brief help available"
             brief = brief.replace("{prefix}", self.prefix)
-            return _trim(f"{emoji} `{self.prefix}{cmd.qualified_name}{sig}` – {brief}")
+            return _trim(f"{emoji} {full_forms}{short_forms} – {brief}")
         desc = getattr(cmd, "description", "") or cmd.short_doc or ""
-        return _trim(f"🔹 `{self.prefix}{cmd.qualified_name}{sig}` – {desc}")
+        return _trim(f"🔹 {full_forms}{short_forms} – {desc}")
 
 
 # ── Embed builders ────────────────────────────────────────────────────────────
 
 def build_home(h: HelpContext) -> discord.Embed:
     e = discord.Embed(
-        title="📖 Botty Command Menu",
+        title=("🔒 Botty Owner Command Menu" if h.owner_mode else "📖 Botty Command Menu"),
         description=(
-            "I'm an AI chat bot **and** a full RPG. Use the menus below to browse everything, "
-            f"or `{h.prefix}help <command or module>` for details "
-            f"(slash form: `/help topic:<command or module>`). My prefix is `{h.prefix}`."
+            ("Private owner controls and administration tools. " if h.owner_mode else
+             "I'm an AI chat bot **and** a full RPG. ")
+            + "Use the categories below to browse commands, "
+            + f"or `{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>` for details "
+            + f"(`{h.prefix}{'ownerhelp' if h.owner_mode else 'help'}` also works). "
+            + ("" if h.owner_mode else f"Slash form: `/help topic:<command or module>`. ")
+            + f"My prefix is `{h.prefix}`."
         ),
         color=COLOR,
     )
 
-    for key in BOTTY_SECTIONS:
-        sec = BOTTY_SECTIONS[key]
-        names = " ".join(f"`{h.prefix}{c.qualified_name}`" for c in h.botty_commands(key))
-        e.add_field(name=f"{sec['emoji']} {sec['label']}", value=f"{names}\n*{sec['description']}*", inline=False)
+    for key, sec in h.botty_sections.items():
+        lines = [h.line_for(command) for command in h.botty_commands(key)]
+        lines.append(f"*{sec['description']}*")
+        _add_lines_field(e, f"{sec['emoji']} {sec['label']}", lines)
 
     if h.bottyrpg_on:
         cogs = h.bottyrpg_cogs()
         e.add_field(
             name="⚔️ BottyRPG – the RPG",
             value=(
-                f"New here? `{h.prefix}create` makes a character, `{h.prefix}rpgprofile` shows it, "
-                f"`{h.prefix}adventure 1` sends it questing, `{h.prefix}crates` opens loot.\n"
+                f"New here? `{h.prefix}create` / `{h.prefix} create` makes a character, "
+                f"`{h.prefix}profile` / `{h.prefix} profile` shows it, "
+                f"`{h.prefix}adventure 1` / `{h.prefix} adventure 1` sends it questing, "
+                f"`{h.prefix}crates` / `{h.prefix} crates` opens loot.\n"
                 "Pick a category below from the dropdown, or run "
-                f"`{h.prefix}help <command or module>`."
+                f"`{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>`."
             ),
             inline=False,
         )
@@ -484,16 +676,18 @@ def build_home(h: HelpContext) -> discord.Embed:
         footer.append(f"mode: {h.status['mode']}")
     if h.status.get("thinking"):
         footer.append(f"thinking: {h.status['thinking']}")
-    footer.append(f"Prefix: {h.prefix} • slash commands work too")
+    footer.append(
+        f"Prefix: {h.prefix} • " + ("owner-only prefix help" if h.owner_mode else "slash commands work too")
+    )
     e.set_footer(text=" • ".join(footer))
     return e
 
 
 def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
-    sec = BOTTY_SECTIONS[key]
+    sec = h.botty_sections[key]
     e = discord.Embed(title=f"{sec['emoji']} {sec['label']}", description=sec["description"], color=COLOR)
     lines = [h.line_for(c) for c in h.botty_commands(key)]
-    if key == "admin":
+    if key == "owner":
         extra = []
         if h.status.get("mode"):
             extra.append(f"Current mode: `{h.status['mode']}`")
@@ -501,8 +695,8 @@ def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
             extra.append(f"Thinking: `{h.status['thinking']}`")
         if extra:
             lines.append("\n" + " • ".join(extra))
-    e.add_field(name="Commands", value="\n".join(lines) or "Nothing here.", inline=False)
-    e.set_footer(text=f"{h.prefix}help <command> for details")
+    _add_lines_field(e, "Commands", lines or ["Nothing here."])
+    e.set_footer(text=f"{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command> for details")
     return e
 
 
@@ -523,7 +717,7 @@ def _build_command_page(
         _add_lines_field(e, "Commands", lines)
     else:
         e.add_field(name="Commands", value="Nothing here.", inline=False)
-    e.set_footer(text=f"{h.prefix}help <command> for details • Page {page}/{pages}")
+    e.set_footer(text=f"{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command> for details • Page {page}/{pages}")
     return e, pages
 
 
@@ -540,11 +734,18 @@ def build_rpg_section(h: HelpContext, key: str, page: int = 1) -> tuple[discord.
 
 
 def build_cog_page(h: HelpContext, cog: commands.Cog, page: int) -> tuple[discord.Embed, int]:
-    cmds = h._visible_tree(cog)
+    if cog.qualified_name == "Owner":
+        cmds = h.rpg_owner_commands()
+    elif cog.qualified_name == "RPGAdmin":
+        cmds = h.rpg_admin_commands()
+    else:
+        cmds = h._visible_tree(cog)
     return _build_command_page(
         h,
         f"⚔️ [{cog.qualified_name.upper()}] – {len(cmds)} commands",
-        f"All visible commands in the {cog.qualified_name} module, including subcommands.",
+        (f"Owner-only commands in the {cog.qualified_name} module, including hidden tools."
+         if cog.qualified_name in ("Owner", "RPGAdmin") else
+         f"All visible commands in the {cog.qualified_name} module, including subcommands."),
         cmds,
         page,
         h.bottyrpg_colour,
@@ -563,9 +764,21 @@ def build_command_help(h: HelpContext, cmd: commands.Command) -> discord.Embed:
     else:
         body = getattr(cmd, "description", "") or cmd.help or "No help available"
         colour = COLOR.value
-    e = discord.Embed(title=f"{cog_tag}{pre}{cmd.qualified_name}{sig}", description=body[:4000], color=colour)
+    readable = h.readable_command_name(cmd) if idle else cmd.qualified_name
+    compact_name = readable.replace(" ", "")
+    e = discord.Embed(title=f"{cog_tag}{pre} {readable}{sig}", description=body[:4000], color=colour)
+    e.add_field(
+        name="Full forms",
+        value=f"`{pre} {readable}{sig}` / `{pre}{compact_name}{sig}`",
+        inline=False,
+    )
     if cmd.aliases:
-        e.add_field(name="Aliases", value="`" + "`, `".join(cmd.aliases) + "`", inline=False)
+        alias_lines = []
+        for alias in cmd.aliases:
+            alias_path = f"{cmd.parent.qualified_name} {alias}" if cmd.parent else alias
+            alias_compact = alias_path.replace(" ", "")
+            alias_lines.append(f"`{h.prefix} {alias_path}` / `{h.prefix}{alias_compact}`")
+        e.add_field(name="Short forms", value="\n".join(alias_lines)[:1024], inline=False)
     if isinstance(cmd, commands.Group) and cmd.commands:
         subs = "\n".join(h.line_for(c) for c in cmd.commands if not c.hidden)
         if subs:
@@ -603,14 +816,19 @@ class HelpView(discord.ui.View):
         opts: list[discord.SelectOption] = [
             discord.SelectOption(label="Home", value=HOME_KEY, emoji="🏠", description="Overview of everything"),
         ]
-        for key, sec in BOTTY_SECTIONS.items():
+        for key, sec in self.h.botty_sections.items():
             opts.append(discord.SelectOption(label=sec["label"], value=f"botty:{key}", emoji=sec["emoji"],
                                              description=_trim(sec["description"], 100)))
         for key, sec in self.h.rpg_sections().items():
             opts.append(discord.SelectOption(label=sec["label"], value=f"rpg:{key}", emoji=sec["emoji"],
                                              description=_trim(sec["description"], 100)))
         for cog in self.h.bottyrpg_cogs():
-            n = len([c for c in cog.get_commands() if not c.hidden])
+            if self.h.owner_mode and cog.qualified_name == "Owner":
+                n = len(self.h.rpg_owner_commands())
+            elif self.h.owner_mode and cog.qualified_name == "RPGAdmin":
+                n = len(self.h.rpg_admin_commands())
+            else:
+                n = len([c for c in cog.get_commands() if not c.hidden])
             opts.append(discord.SelectOption(label=f"Module – {cog.qualified_name}", value=f"cog:{cog.qualified_name}",
                                              emoji="⚔️", description=f"{n} command{'s' if n != 1 else ''}"))
         chunks = [opts[i : i + 25] for i in range(0, len(opts), 25)][:4]  # rows 0-3, buttons on row 4
@@ -659,8 +877,11 @@ class HelpView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id == self.h.author.id:
             return True
-        await interaction.response.send_message(f"This help menu belongs to someone else – run `{self.h.prefix}help` yourself.",
-                                                ephemeral=True)
+        command = "ownerhelp" if self.h.owner_mode else "help"
+        await interaction.response.send_message(
+            f"This help menu belongs to someone else – run `{self.h.prefix} {command}` yourself.",
+            ephemeral=True,
+        )
         return False
 
     async def on_timeout(self):
@@ -702,15 +923,18 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
         self.status_fn = status_fn
 
     def _topics(self, h: HelpContext) -> list[str]:
-        names: list[str] = list(BOTTY_SECTIONS.keys()) + list(h.rpg_sections().keys())
-        names += [c.qualified_name for key in BOTTY_SECTIONS for c in h.botty_commands(key)]
+        names: list[str] = list(h.botty_sections.keys()) + list(h.rpg_sections().keys())
+        names += [c.qualified_name for key in h.botty_sections for c in h.botty_commands(key)]
         for cog in h.bottyrpg_cogs():
             names.append(cog.qualified_name.lower())
             for cmd in cog.walk_commands():
-                if not cmd.hidden:
+                if not cmd.hidden or (h.owner_mode and h.is_owner and cog.qualified_name == "Owner"):
                     names.append(cmd.qualified_name)
-        if h.is_game_master or h.is_owner:
+        if h.is_game_master or (h.is_owner and h.owner_mode):
             names.extend(cmd.qualified_name for cmd in h.rpg_gm_commands())
+        if h.owner_mode and h.is_owner:
+            names.extend(cmd.qualified_name for cmd in h.rpg_owner_commands())
+            names.extend(cmd.qualified_name for cmd in h.rpg_admin_commands())
         seen, out = set(), []
         for n in names:
             if n not in seen:
@@ -725,13 +949,27 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
     )
     @app_commands.describe(topic="A command (e.g. mode, adventure, guild create) or module (e.g. crates). Leave empty for the menu.")
     async def help_command(self, ctx: commands.Context, *, topic: Optional[str] = None):
-        h = HelpContext(ctx, self.status_fn)
+        await self._show_help(ctx, topic, owner_mode=False)
+
+    @commands.command(name="ownerhelp", aliases=["oh"], hidden=True)
+    @commands.is_owner()
+    async def owner_help_command(self, ctx: commands.Context, *, topic: Optional[str] = None):
+        """Show private owner-only commands and administration tools."""
+        await self._show_help(ctx, topic, owner_mode=True)
+
+    async def _show_help(
+        self, ctx: commands.Context, topic: Optional[str], *, owner_mode: bool
+    ):
+        h = HelpContext(ctx, self.status_fn, owner_mode=owner_mode)
 
         if not topic:
             view = HelpView(h)
             embed = view.render()
             view._sync_buttons()
-            view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
+            if owner_mode:
+                await self._send_menu(ctx, view, private=True)
+            else:
+                view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
             return
 
         t = topic.strip()
@@ -745,46 +983,105 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
             low = low[7:].strip()
 
         # 1) Botty sections / the BottyRPG hub
-        if low in BOTTY_SECTIONS:
-            return await ctx.send(embed=build_botty_section(h, low), ephemeral=True)
+        if low in h.botty_sections:
+            return await self._send_help_response(
+                ctx, owner_mode, embed=build_botty_section(h, low)
+            )
         if low in h.rpg_sections():
             view = HelpView(h)
             view.section = f"rpg:{low}"
-            return await self._send_menu(ctx, view)
+            return await self._send_menu(ctx, view, private=owner_mode)
         if low in RPG_SECTIONS:  # owner-only section asked for by someone else
-            return await ctx.send("You don't have access to that section.", ephemeral=True)
+            return await self._send_help_response(
+                ctx, owner_mode, content="You don't have access to that section."
+            )
         if low in (BOTTYRPG_HUB_KEY, "rpg", "bottyrpg"):
             view = HelpView(h)
-            return await self._send_menu(ctx, view)
+            return await self._send_menu(ctx, view, private=owner_mode)
 
         # 2) a concrete command (supports sub-commands: "guild create")
         cmd = self.bot.get_command(low)
-        if cmd is not None and (not cmd.hidden or ((h.is_game_master or h.is_owner) and h._has_gm_check(cmd))):
+        if cmd is not None and h.is_owner_command(cmd) and not owner_mode:
+            cmd = None
+        owner_private = cmd is not None and h.is_owner_command(cmd)
+        owner_can_view_hidden = cmd is not None and owner_mode and h.is_owner and (
+            owner_private or bool(cmd.cog and cmd.cog.qualified_name == "Owner")
+        )
+        gm_can_view_hidden = cmd is not None and h._has_gm_check(cmd) and (
+            h.is_game_master or (h.is_owner and owner_mode)
+        )
+        if cmd is not None and (not cmd.hidden or owner_can_view_hidden or gm_can_view_hidden):
+            if owner_private and not (h.is_owner and owner_mode):
+                return await self._send_help_response(
+                    ctx, owner_mode, content="You don't have access to that command."
+                )
             if cmd.cog and not h.can_see_cog(cmd.cog):
+                return await self._send_help_response(
+                    ctx, owner_mode, content="You don't have access to that command."
+                )
+            if h._has_gm_check(cmd) and not (h.is_game_master or (h.is_owner and owner_mode)):
                 return await ctx.send("You don't have access to that command.", ephemeral=True)
-            if h._has_gm_check(cmd) and not (h.is_game_master or h.is_owner):
-                return await ctx.send("You don't have access to that command.", ephemeral=True)
-            return await ctx.send(embed=build_command_help(h, cmd), ephemeral=True)
+            return await self._send_help_response(
+                ctx, owner_mode, embed=build_command_help(h, cmd)
+            )
 
         # 3) an BottyRPG module
         cog = h.find_cog(low)
         if cog is not None:
             view = HelpView(h)
             view.section = f"cog:{cog.qualified_name}"
-            return await self._send_menu(ctx, view)
+            return await self._send_menu(ctx, view, private=owner_mode)
 
         # 4) nothing matched -> suggest
         close = difflib.get_close_matches(low, self._topics(h), n=5, cutoff=0.5)
         msg = f"No command or module called `{t}`."
         if close:
             msg += " Did you mean: " + ", ".join(f"`{c}`" for c in close) + "?"
-        msg += f"\nRun `{h.prefix}help` with no topic to browse everything."
-        await ctx.send(msg, ephemeral=True)
+        help_name = "ownerhelp" if owner_mode else "help"
+        msg += f"\nRun `{h.prefix} {help_name}` with no topic to browse categories."
+        await self._send_help_response(ctx, owner_mode, content=msg)
 
-    async def _send_menu(self, ctx: commands.Context, view: HelpView):
+    async def _send_help_response(
+        self, ctx: commands.Context, owner_mode: bool, *, content: str | None = None,
+        embed: discord.Embed | None = None,
+    ):
+        if owner_mode:
+            try:
+                message = await ctx.author.send(content=content, embed=embed)
+            except discord.Forbidden:
+                return await ctx.send(
+                    "I couldn't DM you the private owner help. Enable DMs from server members and try again.",
+                    ephemeral=True,
+                )
+            if ctx.guild and getattr(ctx, "message", None):
+                try:
+                    await ctx.message.add_reaction("📬")
+                except discord.HTTPException:
+                    pass
+            return message
+        return await ctx.send(content=content, embed=embed, ephemeral=True)
+
+    async def _send_menu(
+        self, ctx: commands.Context, view: HelpView, *, private: bool = False
+    ):
         embed = view.render()
         view._sync_buttons()
-        view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
+        if private:
+            try:
+                view.message = await ctx.author.send(embed=embed, view=view)
+            except discord.Forbidden:
+                await ctx.send(
+                    "I couldn't DM you the private owner help. Enable DMs from server members and try again.",
+                    ephemeral=True,
+                )
+                return
+            if ctx.guild and getattr(ctx, "message", None):
+                try:
+                    await ctx.message.add_reaction("📬")
+                except discord.HTTPException:
+                    pass
+        else:
+            view.message = await ctx.send(embed=embed, view=view, ephemeral=True)
 
     @help_command.autocomplete("topic")
     async def help_topic_autocomplete(self, interaction: discord.Interaction, current: str):

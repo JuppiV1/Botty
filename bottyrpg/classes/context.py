@@ -112,6 +112,13 @@ class Context(commands.Context):
     def __repr__(self):
         return "<Context>"
 
+    async def send(self, content=None, **kwargs):
+        """Reply to the invoking message for prefix commands; keep slash replies native."""
+        if self.interaction is None and self.message is not None:
+            kwargs.setdefault("reference", self.message)
+            kwargs.setdefault("mention_author", False)
+        return await super().send(content, **kwargs)
+
     async def confirm(
         self,
         message: str,
