@@ -1006,7 +1006,9 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
                     ctx, owner_mode, content="You don't have access to that command."
                 )
             if cmd.cog and not h.can_see_cog(cmd.cog):
-                return await ctx.send("You don't have access to that command.", ephemeral=True)
+                return await self._send_help_response(
+                    ctx, owner_mode, content="You don't have access to that command."
+                )
             if h._has_gm_check(cmd) and not (h.is_game_master or (h.is_owner and owner_mode)):
                 return await ctx.send("You don't have access to that command.", ephemeral=True)
             return await self._send_help_response(
