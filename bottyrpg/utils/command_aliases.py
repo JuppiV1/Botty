@@ -87,9 +87,6 @@ def register_short_aliases(container) -> None:
 
     for index, command in enumerate(children, start=1):
         name = command.name.casefold()
-        if any(registry.get(alias) is command and alias != name for alias in command.aliases):
-            continue
-
         added = False
         callback_name = getattr(getattr(command, "callback", None), "__name__", "")
         words = [part for part in callback_name.casefold().split("_") if part]
