@@ -20,7 +20,7 @@ def _command_names(command_names):
             available[name.casefold()] = name
             canonical[name.casefold()] = name
 
-    # Every command gets its shortest unique prefix (minimum two characters).
+    # Every command gets its shortest available unique prefix, including one character.
     # Explicit aliases always win, and ambiguous prefixes are never guessed.
     names = tuple(canonical)
     for name in names:
@@ -107,7 +107,7 @@ def register_short_aliases(container) -> None:
         if command.name.casefold() == "hunt":
             add_alias(command, "h")
 
-    for index, command in enumerate(children, start=1):
+    for command in children:
         name = command.name.casefold()
         added = False
         callback_name = getattr(getattr(command, "callback", None), "__name__", "")
@@ -135,20 +135,26 @@ def register_short_aliases(container) -> None:
                 added = True
                 break
 
-        # Guarantee a short alias even for unusually colliding names.
+        # Guarantee an alias shorter than the command, even for colliding names.
+        alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
         if not added and len(name) == 2:
-            for candidate in "0123456789abcdefghijklmnopqrstuvwxyz":
+            for candidate in alphabet:
                 if add_alias(command, candidate):
                     added = True
                     break
         elif not added and len(name) > 2:
-            suffix = index
-            while not added:
-                candidate = f"x{suffix}"
-                suffix += 1
-                if len(candidate) >= len(name):
-                    candidate = f"z{suffix}"
-                added = add_alias(command, candidate)
+            for candidate in alphabet:
+                if add_alias(command, candidate):
+                    added = True
+                    break
+            if not added:
+                for first in alphabet:
+                    for second in alphabet:
+                        if add_alias(command, first + second):
+                            added = True
+                            break
+                    if added:
+                        break
 
     for command in children:
         if hasattr(command, "commands") and hasattr(command, "all_commands"):
