@@ -562,11 +562,14 @@ class HelpContext:
 
 def build_home(h: HelpContext) -> discord.Embed:
     e = discord.Embed(
-        title="📖 Botty Command Menu",
+        title=("🔒 Botty Owner Command Menu" if h.owner_mode else "📖 Botty Command Menu"),
         description=(
-            "I'm an AI chat bot **and** a full RPG. Use the menus below to browse everything, "
-            f"or `{h.prefix} help <command or module>` for details "
-            f"(slash form: `/help topic:<command or module>`). My prefix is `{h.prefix}`."
+            ("Private owner controls and administration tools. " if h.owner_mode else
+             "I'm an AI chat bot **and** a full RPG. ")
+            + "Use the categories below to browse commands, "
+            + f"or `{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>` for details. "
+            + ("" if h.owner_mode else f"Slash form: `/help topic:<command or module>`. ")
+            + f"My prefix is `{h.prefix}`."
         ),
         color=COLOR,
     )
@@ -638,7 +641,7 @@ def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
         if extra:
             lines.append("\n" + " • ".join(extra))
     e.add_field(name="Commands", value="\n".join(lines) or "Nothing here.", inline=False)
-    e.set_footer(text=f"{h.prefix} help <command> for details")
+    e.set_footer(text=f"{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command> for details")
     return e
 
 
@@ -659,7 +662,7 @@ def _build_command_page(
         _add_lines_field(e, "Commands", lines)
     else:
         e.add_field(name="Commands", value="Nothing here.", inline=False)
-    e.set_footer(text=f"{h.prefix} help <command> for details • Page {page}/{pages}")
+    e.set_footer(text=f"{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command> for details • Page {page}/{pages}")
     return e, pages
 
 
@@ -806,8 +809,11 @@ class HelpView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id == self.h.author.id:
             return True
-        await interaction.response.send_message(f"This help menu belongs to someone else – run `{self.h.prefix} help` yourself.",
-                                                ephemeral=True)
+        command = "ownerhelp" if self.h.owner_mode else "help"
+        await interaction.response.send_message(
+            f"This help menu belongs to someone else – run `{self.h.prefix} {command}` yourself.",
+            ephemeral=True,
+        )
         return False
 
     async def on_timeout(self):
@@ -950,7 +956,8 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
         msg = f"No command or module called `{t}`."
         if close:
             msg += " Did you mean: " + ", ".join(f"`{c}`" for c in close) + "?"
-        msg += f"\nRun `{h.prefix} help` with no topic to browse everything."
+        help_name = "ownerhelp" if owner_mode else "help"
+        msg += f"\nRun `{h.prefix} {help_name}` with no topic to browse categories."
         await ctx.send(msg, ephemeral=True)
 
     async def _send_menu(self, ctx: commands.Context, view: HelpView):
