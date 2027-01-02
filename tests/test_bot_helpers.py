@@ -61,3 +61,27 @@ def test_build_rpg_roast_context_handles_missing_equipment_and_null_values():
     assert "Class: No Class" in result
     assert "Race: unknown" in result
     assert "Equipped item count: 0" in result
+
+
+
+def test_ai_does_not_answer_prefix_messages_without_mention_or_con():
+    from botty_helpers import resolve_ai_question
+
+    assert resolve_ai_question(
+        "b what is this", bot_mentioned=False, chat_mode_enabled=False
+    ) is None
+    assert resolve_ai_question(
+        "ordinary chat", bot_mentioned=False, chat_mode_enabled=False
+    ) is None
+
+
+def test_ai_answers_only_after_mention_or_con():
+    from botty_helpers import resolve_ai_question
+
+    assert resolve_ai_question(
+        "<@123> hello", bot_mentioned=True, chat_mode_enabled=False,
+        mention_tokens=("<@123>", "<@!123>"),
+    ) == "hello"
+    assert resolve_ai_question(
+        "talk to me", bot_mentioned=False, chat_mode_enabled=True
+    ) == "talk to me"
