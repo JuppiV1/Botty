@@ -159,7 +159,7 @@ BottyRPG is a global bot, your characters are valid everywhere"""
             )
             await self.bot.reset_cooldown(ctx)
 
-    @commands.command(name="rpgprofile", aliases=["me", "p"], brief=_("View someone's profile"))
+    @commands.command(name="rpgprofile", aliases=["profile", "me", "p"], brief=_("View someone's profile"))
     @locale_doc
     async def profile(self, ctx, *, person: discord.User = None):
         _(
