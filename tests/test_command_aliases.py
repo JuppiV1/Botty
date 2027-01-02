@@ -55,7 +55,7 @@ def test_trial_readable_and_short_forms_resolve_to_real_commands():
     names = {
         "trial", "trialspawn", "trialjoin", "trials", "trialmembers",
         "trialattack", "trialpublic", "trialprivate",
-        "triallobby", "tlobby", "tmem", "ta", "pub", "priv",
+        "triallobby", "tlobby", "tmem", "ta", "pub", "priv", "trialpub", "trialpriv",
     }
     assert rewrite_spaced_command("b trial", "b", names) == "btrial"
     assert rewrite_spaced_command("b trial lobby", "b", names) == "btriallobby"
