@@ -316,7 +316,14 @@ class HelpContext:
             "trialshop": "trial shop",
             "trialbuy": "trial buy",
         }
-        return names.get(cmd.qualified_name, cmd.qualified_name)
+        if readable := names.get(cmd.qualified_name):
+            return readable
+        callback_name = getattr(getattr(cmd, "callback", None), "__name__", "")
+        parts = [part for part in callback_name.split("_") if part]
+        compact_name = cmd.qualified_name.replace(" ", "").casefold()
+        if len(parts) > 1 and "".join(parts).casefold() == compact_name:
+            return " ".join(parts)
+        return cmd.qualified_name
 
     def botty_commands(self, section: str) -> list[commands.Command]:
         out = []
