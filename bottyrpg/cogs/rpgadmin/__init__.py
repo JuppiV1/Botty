@@ -305,8 +305,11 @@ class RPGAdmin(commands.Cog, name="RPGAdmin"):
 
     # --- crates / boosters ---------------------------------------------------------
     @gm.command(name="crate", aliases=["crates"], brief="Give (or take) crates.")
-    async def ra_crate(self, ctx, user: UserWithCharacter, rarity: CrateRarity, amount: int):
-        """`<rarity>` common, uncommon, rare, magic, legendary or mystery (c/u/r/m/l/myst). Negative removes."""
+    async def ra_crate(self, ctx, user: UserWithCharacter, rarity: str, amount: int):
+        """`<rarity>` common (c), uncommon (u), rare (r), magic (m/e/epic), legendary (l) or mystery (myst). Negative removes."""
+        # Normalize in the command callback so rarity parsing is independent of
+        # discord.py's converter ordering for the preceding UserWithCharacter arg.
+        rarity = CrateRarity.normalize(rarity)
         self._check_range(amount, -MAX_CRATES, MAX_CRATES, "Amount")
         col = f"crates_{rarity}"  # rarity is validated by CrateRarity, so this is a fixed column name
         new = await self.bot.pool.fetchval(
