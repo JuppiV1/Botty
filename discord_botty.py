@@ -619,7 +619,7 @@ async def status_command(ctx: commands.Context):
     embed.add_field(
         name="AI replies",
         value=("✅ **ON**" if ai_enabled
-               else f"❌ **OFF** · Admin: `{P}ai on`"),
+               else f"❌ **OFF** · Owner: `{P}ai on`"),
         inline=False
     )
     embed.add_field(
