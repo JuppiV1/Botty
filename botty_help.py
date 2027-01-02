@@ -437,7 +437,8 @@ class HelpContext:
             brief = _gettext(raw_brief) if raw_brief else "No brief help available"
             brief = brief.replace("{prefix}", self.prefix)
             readable = self.readable_command_name(cmd)
-            short = f" · short: {self.prefix} {cmd.aliases[0]}" if cmd.aliases else ""
+            short_alias = min(cmd.aliases, key=lambda alias: (len(alias), alias)) if cmd.aliases else None
+            short = f" · short: {self.prefix} {short_alias}" if short_alias else ""
             return _trim(f"{emoji} `{self.prefix} {readable}{sig}`{short} – {brief}")
         desc = getattr(cmd, "description", "") or cmd.short_doc or ""
         return _trim(f"🔹 `{self.prefix} {cmd.qualified_name}{sig}` – {desc}")
