@@ -463,7 +463,7 @@ async def chat_off(ctx: commands.Context):
         await ctx.send(f"You don't have chat mode active, {ctx.author.mention}.", ephemeral=True)
 
 
-@bot.hybrid_command(name="mode", description="Switch Botty between CHAT and HELP mode (Owner only).")
+@bot.hybrid_command(name="mode", description="Switch Botty between CHAT and HELP mode (Owner only).", hidden=True)
 @app_commands.describe(mode="chat = rude gen-z, help = code + answers")
 @app_commands.choices(mode=[
     app_commands.Choice(name="Chat (rude gen-z)", value="chat"),
@@ -483,14 +483,14 @@ async def mode_command(ctx: commands.Context, mode: str = None):
     await ctx.send(f"Botty is now in **{MODES[mode]['label']}** mode for everyone.")
 
 
-@bot.hybrid_command(name="reset", description="Clear global conversation memory (Owner only).")
+@bot.hybrid_command(name="reset", description="Clear global conversation memory (Owner only).", hidden=True)
 @commands.is_owner()
 async def reset_memory(ctx: commands.Context):
     user_memory.clear()
     await ctx.send("🧹 Global conversation history wiped clean.", ephemeral=True)
 
 
-@bot.hybrid_command(name="tokens", description="Check token usage of the last AI request (Owner only).")
+@bot.hybrid_command(name="tokens", description="Check token usage of the last AI request (Owner only).", hidden=True)
 @commands.is_owner()
 async def tokens_command(ctx: commands.Context):
     embed = discord.Embed(title="📊 Last AI Request Token Usage", color=discord.Color.blue())
@@ -501,7 +501,7 @@ async def tokens_command(ctx: commands.Context):
     await ctx.send(embed=embed, ephemeral=True)
 
 
-@bot.hybrid_command(name="thinking", description="Set reply length; high enables thinking in help mode only (Owner only).")
+@bot.hybrid_command(name="thinking", description="Set reply length; high enables thinking in help mode only (Owner only).", hidden=True)
 @app_commands.describe(level="Off = shorter direct replies; low = normal replies; high = thinking in help mode only")
 @app_commands.choices(level=[
     app_commands.Choice(name="Off (Fastest)", value="off"),
@@ -518,7 +518,7 @@ async def thinking_command(ctx: commands.Context, level: str):
         await ctx.send("Choose either `off`, `low`, or `high`.", ephemeral=True)
 
 
-@bot.hybrid_command(name="hotfix", description="Pull fast-forward Git updates and restart Botty (Owner only).")
+@bot.hybrid_command(name="hotfix", description="Pull fast-forward Git updates and restart Botty (Owner only).", hidden=True)
 @commands.is_owner()
 async def hotfix_command(ctx: commands.Context):
     status_message = await ctx.send("⚡ Checking for Git updates…", ephemeral=True)
@@ -536,7 +536,7 @@ async def hotfix_command(ctx: commands.Context):
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-@bot.hybrid_command(name="ai", aliases=["aitoggle"], description="Turn Botty's AI replies on/off (Owner only).")
+@bot.hybrid_command(name="ai", aliases=["aitoggle"], description="Turn Botty's AI replies on/off (Owner only).", hidden=True)
 @app_commands.describe(state="on, off, or leave empty to toggle")
 @commands.is_owner()
 async def ai_command(ctx: commands.Context, state: str = None):
@@ -671,7 +671,7 @@ async def about_command(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 
-@bot.command(name='shutdown')
+@bot.command(name='shutdown', hidden=True)
 @commands.is_owner()
 async def shutdown(ctx):
     await ctx.send("👋 Shutting down Botty. Catch you later!")
@@ -756,7 +756,7 @@ async def cooldown_status(ctx: commands.Context):
     ))
 
 
-@bot.command(name="resetcd", help="Owner only: reset one player’s personal cooldowns. Usage: bresetcd [@member]. Defaults to your own cooldowns; other players are unaffected.")
+@bot.command(name="resetcd", hidden=True, help="Owner only: reset one player’s personal cooldowns. Usage: bresetcd [@member]. Defaults to your own cooldowns; other players are unaffected.")
 @commands.is_owner()
 async def reset_cooldowns(ctx: commands.Context, member: discord.Member = None):
     """Owner only: reset one player's personal cooldowns. Defaults to yourself."""
