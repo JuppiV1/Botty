@@ -15,6 +15,7 @@ from __future__ import annotations
 import difflib
 import math
 import os
+from functools import lru_cache
 from typing import Callable, Optional
 
 import discord
@@ -222,6 +223,52 @@ def _add_lines_field(embed: discord.Embed, name: str, lines: list[str], limit: i
             size += len(line) + 1
 
 
+_COMMAND_WORDS = tuple(sorted({
+    "active", "adventure", "admin", "all", "abandon", "accept", "add", "avatar",
+    "background", "badges", "ban", "battle", "bet", "blackjack", "buy", "cancel",
+    "char", "character", "children", "claim", "clear", "class", "coff", "colour",
+    "create", "crate", "crates", "daily", "date", "decline", "delete", "defense",
+    "documentation", "donator", "draw", "edgy", "equip", "event", "exchange",
+    "family", "favor", "follow", "games", "give", "god", "guild", "help", "high",
+    "history", "hunger", "idle", "image", "increase", "info", "inventory", "invite",
+    "item", "items", "join", "kick", "ladder", "language", "level", "list", "love",
+    "luck", "make", "marriage", "mass", "math", "members", "medals", "me", "merge",
+    "monster", "money", "name", "offer", "open", "oil", "partners", "pending",
+    "pet", "pixelfy", "player", "pray", "profile", "public", "private", "purchase",
+    "pvp", "quest", "raid", "race", "remind", "remove", "rename", "reset", "reward",
+    "richest", "rpg", "roulette", "sell", "score", "server", "set", "shop", "shophistory",
+    "spawn", "spawns", "stats", "status", "stamina", "start", "steal", "streak",
+    "support", "talk", "time", "timers", "token", "tokens", "trade", "trader",
+    "trading", "trades", "trial", "tournament", "type", "unfollow", "unmake",
+    "unlist", "upgrade", "weapon", "wikipedia", "wiki", "web", "xp", "alliance",
+    "backgrounds", "events", "godless", "godspawn", "helpme", "history", "me",
+    "monster", "remind", "reminder", "reminders", "stats", "toggle", "top",
+    "adventures", "trials", "followers", "boosters", "spawns", "games", "children",
+    "badges", "offers", "commands", "aliases", "database", "cooldown", "cooldowns",
+}, key=lambda word: (-len(word), word)))
+
+
+@lru_cache(maxsize=512)
+def _split_command_words(name: str) -> tuple[str, ...] | None:
+    """Split concatenated command names using known Botty/RPG command vocabulary."""
+    @lru_cache(maxsize=None)
+    def solve(position: int):
+        if position == len(name):
+            return ()
+        candidates = []
+        for word in _COMMAND_WORDS:
+            if name.startswith(word, position):
+                tail = solve(position + len(word))
+                if tail is not None:
+                    candidates.append((word, *tail))
+        if not candidates:
+            return None
+        return min(candidates, key=lambda parts: (len(parts), tuple(-len(part) for part in parts)))
+
+    result = solve(0)
+    return result if result and len(result) > 1 else None
+
+
 def resolve_prefix(bot: commands.Bot) -> str:
     """The live command prefix (the one set by BOT_PREFIX in discord_botty.py).
 
@@ -338,12 +385,17 @@ class HelpContext:
         }
         if readable := names.get(cmd.qualified_name):
             return readable
+        if " " in cmd.qualified_name:
+            return cmd.qualified_name
         callback_name = getattr(getattr(cmd, "callback", None), "__name__", "")
-        parts = [part for part in callback_name.split("_") if part]
-        compact_name = cmd.qualified_name.replace(" ", "").casefold()
-        if len(parts) > 1 and "".join(parts).casefold() == compact_name:
-            return " ".join(parts)
-        return cmd.qualified_name
+        parts = [part for part in callback_name.casefold().split("_") if part]
+        compact_name = cmd.qualified_name.casefold()
+        for start in range(len(parts)):
+            suffix = parts[start:]
+            if len(suffix) > 1 and "".join(suffix) == compact_name:
+                return " ".join(suffix)
+        words = _split_command_words(compact_name)
+        return " ".join(words) if words else cmd.qualified_name
 
     def botty_commands(self, section: str) -> list[commands.Command]:
         if section == "owner":
