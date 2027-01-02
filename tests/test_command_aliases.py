@@ -217,6 +217,7 @@ def test_command_name_map_supports_nested_compact_and_spaced_forms():
             return [group, child]
 
     names = command_name_map(FakeBot())
+    assert names["gm"] is group
     assert names["gmmoney"] == "gm money"
     assert names["gmm"] == "gm money"
     assert rewrite_spaced_command("bgmmoney 100", "b", names) == "bgm money 100"
