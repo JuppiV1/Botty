@@ -1,19 +1,14 @@
 """
-Unified help for Botty + BottyRPG.
+Categorized help for public Botty + BottyRPG commands, with a separate owner-only help command.
 
-One command (`<prefix>help` or `/help`, plus the legacy alias `<prefix>rpghelp`) that covers
-everything the bot can do.  <prefix> is whatever BOT_PREFIX is set to in discord_botty.py -- every
-command name, example and footer in the help is rendered with the live prefix, so changing it
-there changes it here too.
+    <prefix>help                 -> public command categories and menus
+    <prefix>help <category>      -> list commands in a category
+    <prefix>help <command>       -> detailed help for one public command
+    <prefix>ownerhelp            -> private owner controls and owner-only RPG tools
+    (slash form: /help topic:<category or command>)
 
-    <prefix>help                 -> overview + dropdown menus (Botty sections and every BottyRPG module)
-    <prefix>help <module>        -> list of commands in a module   (e.g. adventure, guild, crates)
-    <prefix>help <command>       -> detailed help for one command  (e.g. mode, adventure, guild create)
-    (slash form: /help topic:<module or command>)
-
-Botty's own commands (chat / admin) and the BottyRPG game commands live in the
-same menu.  If the BottyRPG module is not running (Postgres/Redis down or
-BOTTYRPG_ENABLED=0) the help simply shows the Botty part.
+The public help never lists owner-only commands. The owner help command is prefix-only
+and restricted to the configured bot owner.
 """
 from __future__ import annotations
 
@@ -575,8 +570,9 @@ def build_home(h: HelpContext) -> discord.Embed:
     )
 
     for key, sec in h.botty_sections.items():
-        names = "\n".join(h.line_for(command) for command in h.botty_commands(key))
-        e.add_field(name=f"{sec['emoji']} {sec['label']}", value=f"{names}\n*{sec['description']}*", inline=False)
+        lines = [h.line_for(command) for command in h.botty_commands(key)]
+        lines.append(f"*{sec['description']}*")
+        _add_lines_field(e, f"{sec['emoji']} {sec['label']}", lines)
 
     if h.bottyrpg_on:
         cogs = h.bottyrpg_cogs()
@@ -586,7 +582,7 @@ def build_home(h: HelpContext) -> discord.Embed:
                 f"New here? `{h.prefix} create` makes a character, `{h.prefix} rpgprofile` shows it, "
                 f"`{h.prefix} adventure 1` sends it questing, `{h.prefix} crates` opens loot.\n"
                 "Pick a category below from the dropdown, or run "
-                f"`{h.prefix} help <command or module>`."
+                f"`{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>`."
             ),
             inline=False,
         )
@@ -623,7 +619,9 @@ def build_home(h: HelpContext) -> discord.Embed:
         footer.append(f"mode: {h.status['mode']}")
     if h.status.get("thinking"):
         footer.append(f"thinking: {h.status['thinking']}")
-    footer.append(f"Prefix: {h.prefix} • slash commands work too")
+    footer.append(
+        f"Prefix: {h.prefix} • " + ("owner-only prefix help" if h.owner_mode else "slash commands work too")
+    )
     e.set_footer(text=" • ".join(footer))
     return e
 
@@ -632,7 +630,7 @@ def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
     sec = h.botty_sections[key]
     e = discord.Embed(title=f"{sec['emoji']} {sec['label']}", description=sec["description"], color=COLOR)
     lines = [h.line_for(c) for c in h.botty_commands(key)]
-    if key == "admin":
+    if key == "owner":
         extra = []
         if h.status.get("mode"):
             extra.append(f"Current mode: `{h.status['mode']}`")
@@ -688,7 +686,9 @@ def build_cog_page(h: HelpContext, cog: commands.Cog, page: int) -> tuple[discor
     return _build_command_page(
         h,
         f"⚔️ [{cog.qualified_name.upper()}] – {len(cmds)} commands",
-        f"All visible commands in the {cog.qualified_name} module, including subcommands.",
+        (f"Owner-only commands in the {cog.qualified_name} module, including hidden tools."
+         if cog.qualified_name in ("Owner", "RPGAdmin") else
+         f"All visible commands in the {cog.qualified_name} module, including subcommands."),
         cmds,
         page,
         h.bottyrpg_colour,
