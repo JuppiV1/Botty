@@ -247,7 +247,7 @@ last_token_stats = {
 
 current_thinking_level = "low"
 
-# AI (Ollama/Qwen) replies are ON by default. Toggle with /ai (owner only),
+# AI (Ollama/Qwen) replies are ON by default. Toggle with the owner-only prefix command,
 # or set AI_ENABLED=0 in .env to start with replies disabled. Commands always work either way.
 ai_enabled = os.getenv('AI_ENABLED', '1') == '1'
 
@@ -463,16 +463,11 @@ async def chat_off(ctx: commands.Context):
         await ctx.send(f"You don't have chat mode active, {ctx.author.mention}.", ephemeral=True)
 
 
-@bot.hybrid_command(name="mode", description="Switch Botty between CHAT and HELP mode (Owner only).", hidden=True)
-@app_commands.describe(mode="chat = rude gen-z, help = code + answers")
-@app_commands.choices(mode=[
-    app_commands.Choice(name="Chat (rude gen-z)", value="chat"),
-    app_commands.Choice(name="Help (code, solve, answer)", value="help"),
-])
+@bot.command(name="mode", hidden=True)
 @commands.is_owner()
 async def mode_command(ctx: commands.Context, mode: str = None):
     if mode is None:
-        await ctx.send(f"Current mode: **{MODES[get_mode(ctx.author.id)]['label']}**\nSwitch with `{P}mode chat` or `{P}mode help` (slash `/mode` works too).", ephemeral=True)
+        await ctx.send(f"Current mode: **{MODES[get_mode(ctx.author.id)]['label']}**\nSwitch with `{P}mode chat` or `{P}mode help`.", ephemeral=True)
         return
     mode = mode.lower().strip()
     if mode not in MODES:
@@ -483,14 +478,14 @@ async def mode_command(ctx: commands.Context, mode: str = None):
     await ctx.send(f"Botty is now in **{MODES[mode]['label']}** mode for everyone.")
 
 
-@bot.hybrid_command(name="reset", description="Clear global conversation memory (Owner only).", hidden=True)
+@bot.command(name="reset", hidden=True)
 @commands.is_owner()
 async def reset_memory(ctx: commands.Context):
     user_memory.clear()
     await ctx.send("🧹 Global conversation history wiped clean.", ephemeral=True)
 
 
-@bot.hybrid_command(name="tokens", description="Check token usage of the last AI request (Owner only).", hidden=True)
+@bot.command(name="tokens", hidden=True)
 @commands.is_owner()
 async def tokens_command(ctx: commands.Context):
     embed = discord.Embed(title="📊 Last AI Request Token Usage", color=discord.Color.blue())
@@ -501,13 +496,7 @@ async def tokens_command(ctx: commands.Context):
     await ctx.send(embed=embed, ephemeral=True)
 
 
-@bot.hybrid_command(name="thinking", description="Set reply length; high enables thinking in help mode only (Owner only).", hidden=True)
-@app_commands.describe(level="Off = shorter direct replies; low = normal replies; high = thinking in help mode only")
-@app_commands.choices(level=[
-    app_commands.Choice(name="Off (Fastest)", value="off"),
-    app_commands.Choice(name="Low (Balanced)", value="low"),
-    app_commands.Choice(name="High (Deep Thinking)", value="high")
-])
+@bot.command(name="thinking", hidden=True)
 @commands.is_owner()
 async def thinking_command(ctx: commands.Context, level: str):
     global current_thinking_level
@@ -518,7 +507,7 @@ async def thinking_command(ctx: commands.Context, level: str):
         await ctx.send("Choose either `off`, `low`, or `high`.", ephemeral=True)
 
 
-@bot.hybrid_command(name="hotfix", description="Pull fast-forward Git updates and restart Botty (Owner only).", hidden=True)
+@bot.command(name="hotfix", hidden=True)
 @commands.is_owner()
 async def hotfix_command(ctx: commands.Context):
     status_message = await ctx.send("⚡ Checking for Git updates…", ephemeral=True)
@@ -536,8 +525,7 @@ async def hotfix_command(ctx: commands.Context):
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-@bot.hybrid_command(name="ai", aliases=["aitoggle"], description="Turn Botty's AI replies on/off (Owner only).", hidden=True)
-@app_commands.describe(state="on, off, or leave empty to toggle")
+@bot.command(name="ai", aliases=["aitoggle"], hidden=True)
 @commands.is_owner()
 async def ai_command(ctx: commands.Context, state: str = None):
     global ai_enabled
