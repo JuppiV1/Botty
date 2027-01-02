@@ -78,6 +78,7 @@ class RPGAdmin(commands.Cog, name="RPGAdmin"):
     @commands.group(
         name="gm",
         invoke_without_command=True,
+        hidden=True,
         brief="Owner-only: give money, XP, levels, weapons, crates, boosters.",
     )
     async def gm(self, ctx):
