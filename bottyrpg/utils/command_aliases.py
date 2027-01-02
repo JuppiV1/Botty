@@ -11,7 +11,7 @@ def _command_names(command_names):
 
     if hasattr(command_names, "items"):
         for key, command in command_names.items():
-            name = str(getattr(command, "name", key))
+            name = str(command) if isinstance(command, str) else str(getattr(command, "name", key))
             available[str(key).casefold()] = name
             canonical[name.casefold()] = name
     else:
