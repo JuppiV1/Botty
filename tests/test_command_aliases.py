@@ -63,7 +63,7 @@ def test_trial_readable_and_short_forms_resolve_to_real_commands():
         "trialpub": "trialpublic", "trialpriv": "trialprivate",
     })
     assert rewrite_spaced_command("b trial", "b", names) == "btrial"
-    assert rewrite_spaced_command("b trial lobby", "b", names) == "btriallobby"
+    assert rewrite_spaced_command("b trial lobby", "b", names) == "btrialmembers"
     assert rewrite_spaced_command("b trial members", "b", names) == "btrialmembers"
     assert rewrite_spaced_command("b trial pub", "b", names) == "btrialpublic"
     assert rewrite_spaced_command("b trial priv", "b", names) == "btrialprivate"
