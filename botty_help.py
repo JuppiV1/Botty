@@ -51,7 +51,7 @@ BOTTY_SECTIONS: dict[str, dict] = {
         "label": "Botty – Community Trials",
         "emoji": "⚔️",
         "description": "Join cooperative boss battles, earn Trial medals, and spend them in the Trial shop.",
-        "commands": ["trialspawn", "trials", "trialjoin", "trialstart", "trialattack", "trialstatus", "trialstamina", "trialpublic", "trialprivate", "trialkick", "trialmedals", "trialshop", "trialbuy"],
+        "commands": ["trial", "trialspawn", "trials", "trialjoin", "trialmembers", "trialstart", "trialattack", "trialstatus", "trialstamina", "trialpublic", "trialprivate", "trialkick", "trialmedals", "trialshop", "trialbuy"],
     },
 }
 
@@ -298,6 +298,26 @@ class HelpContext:
         return bool(cmd.cog) and type(cmd.cog).__module__.startswith("bottyrpg.cogs.")
 
     # --- command formatting -------------------------------------------------
+    @staticmethod
+    def readable_command_name(cmd: commands.Command) -> str:
+        """Human-readable names for flat commands whose words were historically concatenated."""
+        names = {
+            "trialspawn": "trial spawn",
+            "trialjoin": "trial join",
+            "trialmembers": "trial members",
+            "trialstart": "trial start",
+            "trialattack": "trial attack",
+            "trialstatus": "trial status",
+            "trialstamina": "trial stamina",
+            "trialpublic": "trial pub",
+            "trialprivate": "trial priv",
+            "trialkick": "trial kick",
+            "trialmedals": "trial medals",
+            "trialshop": "trial shop",
+            "trialbuy": "trial buy",
+        }
+        return names.get(cmd.qualified_name, cmd.qualified_name)
+
     def botty_commands(self, section: str) -> list[commands.Command]:
         out = []
         for name in BOTTY_SECTIONS[section]["commands"]:
@@ -416,7 +436,9 @@ class HelpContext:
             raw_brief = cmd.brief or cmd.short_doc or (cmd.help.splitlines()[0] if cmd.help else "")
             brief = _gettext(raw_brief) if raw_brief else "No brief help available"
             brief = brief.replace("{prefix}", self.prefix)
-            return _trim(f"{emoji} `{self.prefix}{cmd.qualified_name}{sig}` – {brief}")
+            readable = self.readable_command_name(cmd)
+            short = f" · short: {self.prefix}{cmd.aliases[0]}" if cmd.aliases else ""
+            return _trim(f"{emoji} `{self.prefix}{readable}{sig}`{short} – {brief}")
         desc = getattr(cmd, "description", "") or cmd.short_doc or ""
         return _trim(f"🔹 `{self.prefix}{cmd.qualified_name}{sig}` – {desc}")
 
@@ -563,7 +585,8 @@ def build_command_help(h: HelpContext, cmd: commands.Command) -> discord.Embed:
     else:
         body = getattr(cmd, "description", "") or cmd.help or "No help available"
         colour = COLOR.value
-    e = discord.Embed(title=f"{cog_tag}{pre}{cmd.qualified_name}{sig}", description=body[:4000], color=colour)
+    readable = h.readable_command_name(cmd) if idle else cmd.qualified_name
+    e = discord.Embed(title=f"{cog_tag}{pre}{readable}{sig}", description=body[:4000], color=colour)
     if cmd.aliases:
         e.add_field(name="Aliases", value="`" + "`, `".join(cmd.aliases) + "`", inline=False)
     if isinstance(cmd, commands.Group) and cmd.commands:
