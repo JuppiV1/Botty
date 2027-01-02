@@ -52,7 +52,10 @@ def command_name_map(bot):
     for command in bot.walk_commands():
         qualified = command.qualified_name
         for path in path_variants(command):
-            mapping["".join(path.split()).casefold()] = qualified
+            key = "".join(path.split()).casefold()
+            # Never let a compact nested alias overwrite a real root command or alias.
+            if key not in mapping:
+                mapping[key] = qualified
     return mapping
 
 
