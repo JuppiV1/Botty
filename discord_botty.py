@@ -550,7 +550,7 @@ async def rpg_roast(ctx: commands.Context, member: discord.Member = None):
         await ctx.send("BottyRPG is not available right now.")
         return
     if not ai_enabled:
-        await ctx.send("AI replies are currently disabled. Ask an admin to enable them with the AI command.")
+        await ctx.send("AI replies are currently disabled. Ask the bot owner to enable them.")
         return
 
     if TARGET_CHANNEL_ID and ctx.guild:
@@ -619,7 +619,7 @@ async def status_command(ctx: commands.Context):
     embed.add_field(
         name="AI replies",
         value=("✅ **ON**" if ai_enabled
-               else f"❌ **OFF** · Owner: `{P}ai on`"),
+               else "❌ **OFF** · Ask the bot owner to enable AI replies."),
         inline=False
     )
     embed.add_field(
@@ -672,6 +672,12 @@ async def on_command_error(ctx, error):
     if isinstance(error, commands.CommandNotFound):
         return
     if isinstance(error, commands.CheckFailure):
+        command = ctx.command
+        private_cog = bool(
+            ctx.cog and ctx.cog.qualified_name in ("Owner", "RPGAdmin", "Jishaku")
+        )
+        if (command and command.hidden or private_cog) and not await bot.is_owner(ctx.author):
+            return
         await ctx.send(f"❌ {error}", ephemeral=True)
         return
     if isinstance(error, commands.BadArgument):
