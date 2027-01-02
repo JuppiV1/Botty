@@ -508,8 +508,7 @@ def build_home(h: HelpContext) -> discord.Embed:
         color=COLOR,
     )
 
-    for key in BOTTY_SECTIONS:
-        sec = BOTTY_SECTIONS[key]
+    for key, sec in h.botty_sections.items():
         names = " ".join(f"`{h.prefix} {c.qualified_name}`" for c in h.botty_commands(key))
         e.add_field(name=f"{sec['emoji']} {sec['label']}", value=f"{names}\n*{sec['description']}*", inline=False)
 
@@ -564,7 +563,7 @@ def build_home(h: HelpContext) -> discord.Embed:
 
 
 def build_botty_section(h: HelpContext, key: str) -> discord.Embed:
-    sec = BOTTY_SECTIONS[key]
+    sec = h.botty_sections[key]
     e = discord.Embed(title=f"{sec['emoji']} {sec['label']}", description=sec["description"], color=COLOR)
     lines = [h.line_for(c) for c in h.botty_commands(key)]
     if key == "admin":
@@ -678,7 +677,7 @@ class HelpView(discord.ui.View):
         opts: list[discord.SelectOption] = [
             discord.SelectOption(label="Home", value=HOME_KEY, emoji="🏠", description="Overview of everything"),
         ]
-        for key, sec in BOTTY_SECTIONS.items():
+        for key, sec in self.h.botty_sections.items():
             opts.append(discord.SelectOption(label=sec["label"], value=f"botty:{key}", emoji=sec["emoji"],
                                              description=_trim(sec["description"], 100)))
         for key, sec in self.h.rpg_sections().items():
@@ -777,15 +776,17 @@ class BottyHelp(commands.Cog, name="BottyHelp"):
         self.status_fn = status_fn
 
     def _topics(self, h: HelpContext) -> list[str]:
-        names: list[str] = list(BOTTY_SECTIONS.keys()) + list(h.rpg_sections().keys())
-        names += [c.qualified_name for key in BOTTY_SECTIONS for c in h.botty_commands(key)]
+        names: list[str] = list(h.botty_sections.keys()) + list(h.rpg_sections().keys())
+        names += [c.qualified_name for key in h.botty_sections for c in h.botty_commands(key)]
         for cog in h.bottyrpg_cogs():
             names.append(cog.qualified_name.lower())
             for cmd in cog.walk_commands():
-                if not cmd.hidden:
+                if not cmd.hidden or (h.owner_mode and h.is_owner and cog.qualified_name == "Owner"):
                     names.append(cmd.qualified_name)
-        if h.is_game_master or h.is_owner:
+        if h.is_game_master or (h.is_owner and h.owner_mode):
             names.extend(cmd.qualified_name for cmd in h.rpg_gm_commands())
+        if h.owner_mode and h.is_owner:
+            names.extend(cmd.qualified_name for cmd in h.rpg_owner_commands())
         seen, out = set(), []
         for n in names:
             if n not in seen:
