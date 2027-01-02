@@ -55,3 +55,30 @@ def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
 async def is_command_message(bot, message) -> bool:
     """Return whether the message resolves to a registered prefix command."""
     return (await bot.get_context(message)).valid
+
+
+
+def register_short_aliases(container) -> None:
+    """Register each command's shortest collision-free prefix at every command level."""
+    children = list(getattr(container, "commands", ()))
+    registry = container.all_commands
+    names = {command.name.casefold() for command in children}
+
+    for command in children:
+        name = command.name.casefold()
+        for size in range(2, len(name) + 1):
+            short = name[:size]
+            if sum(other.startswith(short) for other in names) != 1:
+                continue
+            existing = registry.get(short)
+            if existing is not None and existing is not command:
+                continue
+            if existing is None:
+                registry[short] = command
+            if short not in command.aliases:
+                command.aliases.append(short)
+            break
+
+    for command in children:
+        if hasattr(command, "commands") and hasattr(command, "all_commands"):
+            register_short_aliases(command)
