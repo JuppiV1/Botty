@@ -116,7 +116,7 @@ _BotBase = (BottyRPGMixin, commands.Bot) if BOTTYRPG_ENABLED else (commands.Bot,
 
 
 def _set_command_tree_case_insensitive(bot):
-    """Enable case-insensitive matching for every prefix command and nested group."""
+    """Enable case-insensitive matching and unique short aliases at every command level."""
     seen = set()
 
     def apply(command):
@@ -130,6 +130,12 @@ def _set_command_tree_case_insensitive(bot):
 
     for command in bot.commands:
         apply(command)
+
+    # Give every root command and every nested subcommand a collision-free short form.
+    # Explicit aliases (for example ta/tm/tsp) take precedence over generated prefixes.
+    if BOTTYRPG_ENABLED:
+        from bottyrpg.utils.command_aliases import register_short_aliases
+        register_short_aliases(bot)
 
 
 class Botty(*_BotBase):
