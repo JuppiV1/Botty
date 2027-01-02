@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from bottyrpg.utils.command_aliases import is_command_message, rewrite_spaced_command
+from bottyrpg.utils.command_aliases import process_commands_and_check, rewrite_spaced_command
 
 
 @pytest.mark.parametrize(
@@ -40,10 +40,18 @@ def test_on_message_command_gate_skips_ai_for_spaced_command():
         valid = True
 
     class FakeBot:
+        def __init__(self):
+            self.processed = False
+
+        async def process_commands(self, message):
+            self.processed = True
+
         async def get_context(self, message):
             return FakeContext()
 
-    assert asyncio.run(is_command_message(FakeBot(), object())) is True
+    bot = FakeBot()
+    assert asyncio.run(process_commands_and_check(bot, object())) is True
+    assert bot.processed is True
 
 
 def test_short_unique_prefix_resolves_and_ambiguous_prefix_does_not():
