@@ -146,9 +146,9 @@ def test_commands_without_unique_prefixes_still_get_short_aliases():
 
     register_short_aliases(root)
 
-    assert root.all_commands["adve"] is adventure
+    assert root.all_commands["dv"] is adventure
     assert root.all_commands["as"] is adventure_status
-    assert "adve" in adventure.aliases
+    assert "dv" in adventure.aliases
     assert "as" in adventure_status.aliases
 
 
@@ -162,3 +162,39 @@ def test_help_formats_compact_commands_from_callback_word_boundaries():
 
     FakeCommand.callback.__name__ = "adventure_status"
     assert HelpContext.readable_command_name(FakeCommand()) == "adventure status"
+
+
+
+def test_hunt_short_alias_and_full_name_work_compact_and_spaced():
+    names = {"hunt": "hunt", "h": "hunt"}
+    assert rewrite_spaced_command("bhunt", "b", names) == "bhunt"
+    assert rewrite_spaced_command("b hunt", "b", names) == "bhunt"
+    assert rewrite_spaced_command("bh", "b", names) == "bhunt"
+    assert rewrite_spaced_command("b h", "b", names) == "bhunt"
+
+
+def test_short_alias_registration_adds_alias_even_when_legacy_alias_exists():
+    from bottyrpg.utils.command_aliases import register_short_aliases
+
+    class FakeCommand:
+        def __init__(self, name, aliases=()):
+            self.name = name
+            self.aliases = list(aliases)
+
+    class FakeContainer:
+        def __init__(self, commands):
+            self.commands = commands
+            self.all_commands = {command.name: command for command in commands}
+            for command in commands:
+                for alias in command.aliases:
+                    self.all_commands[alias] = command
+
+    hunt = FakeCommand("hunt", aliases=["hunting"])
+    create = FakeCommand("create")
+    root = FakeContainer([hunt, create])
+    register_short_aliases(root)
+
+    assert root.all_commands["h"] is hunt
+    assert "hunting" in hunt.aliases
+    assert any(alias != "hunting" and len(alias) < len(hunt.name) for alias in hunt.aliases)
+    assert all(any(len(alias) < len(command.name) for alias in command.aliases) for command in root.commands)
