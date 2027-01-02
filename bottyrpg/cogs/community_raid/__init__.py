@@ -785,7 +785,7 @@ class CommunityRaids(commands.Cog):
     async def trial_shop(self, ctx):
         embed = discord.Embed(title="🏅 Trial Shop", colour=discord.Colour.gold())
         embed.description = "\n".join(
-            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix}trial buy {key}"
+            f"**{item['label']}** — {item['price']} medals · {ctx.clean_prefix} trial buy {key}"
             for key, item in SHOP.items()
         )
         balance = await self.bot.pool.fetchval(
