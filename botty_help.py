@@ -354,6 +354,17 @@ class HelpContext:
         return cmd.qualified_name
 
     def botty_commands(self, section: str) -> list[commands.Command]:
+        if section == "owner":
+            # Discover every owner-gated host command dynamically so new controls
+            # automatically appear in owner help and never leak into public help.
+            out = [
+                cmd for cmd in self.bot.walk_commands()
+                if self.is_owner_command(cmd) and not self.is_bottyrpg_command(cmd)
+            ]
+            return sorted(
+                {cmd.qualified_name: cmd for cmd in out}.values(),
+                key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()),
+            )
         out = []
         for name in self.botty_sections[section]["commands"]:
             cmd = self.bot.get_command(name)
@@ -372,6 +383,8 @@ class HelpContext:
             if v.get("game_master_only") and not (self.is_game_master or (self.is_owner and self.owner_mode)):
                 continue
             if v.get("dynamic") and not self.rpg_other_commands():
+                continue
+            if v.get("dynamic_owner") and not self.rpg_owner_commands():
                 continue
             out[k] = v
         return out
@@ -402,7 +415,7 @@ class HelpContext:
             for check in getattr(current, "checks", ()):
                 name = getattr(check, "__qualname__", "") or getattr(check, "__name__", "")
                 lowered = name.lower()
-                if "is_owner" in lowered or "is_rpg_admin" in lowered:
+                if "is_owner.<locals>" in lowered or "is_rpg_admin" in lowered:
                     return True
             current = getattr(current, "parent", None)
         return bool(cmd.cog and cmd.cog.qualified_name in ("Owner", "RPGAdmin"))
@@ -632,7 +645,7 @@ def build_rpg_section(h: HelpContext, key: str, page: int = 1) -> tuple[discord.
 
 
 def build_cog_page(h: HelpContext, cog: commands.Cog, page: int) -> tuple[discord.Embed, int]:
-    cmds = h._visible_tree(cog)
+    cmds = h.rpg_owner_commands() if cog.qualified_name == "Owner" else h._visible_tree(cog)
     return _build_command_page(
         h,
         f"⚔️ [{cog.qualified_name.upper()}] – {len(cmds)} commands",
