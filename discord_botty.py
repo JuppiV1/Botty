@@ -203,8 +203,9 @@ class Botty(*_BotBase):
             print('Unified help FAILED to load:')
             traceback.print_exc()
 
-        # Register a short alias for every command after all extensions are loaded.
+        # Normalize groups and register shortcuts after every extension has loaded.
         # This also runs when BottyRPG is disabled, so Botty's own commands keep their shortcuts.
+        _set_command_tree_case_insensitive(self)
         try:
             from bottyrpg.utils.command_aliases import register_short_aliases
             register_short_aliases(self)
