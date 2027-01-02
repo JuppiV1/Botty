@@ -24,7 +24,7 @@ def _command_names(command_names):
     # Explicit aliases always win, and ambiguous prefixes are never guessed.
     names = tuple(canonical)
     for name in names:
-        for size in range(2, len(name) + 1):
+        for size in range(1, len(name) + 1):
             short = name[:size]
             if short in available:
                 continue
@@ -59,7 +59,7 @@ async def is_command_message(bot, message) -> bool:
 
 
 def register_short_aliases(container) -> None:
-    """Register a collision-free short form for every command at every command level."""
+    """Give every command a collision-free short alias at every command level."""
     children = sorted(
         getattr(container, "commands", ()),
         key=lambda command: command.name.casefold(),
@@ -69,7 +69,7 @@ def register_short_aliases(container) -> None:
 
     def add_alias(command, alias):
         alias = alias.casefold()
-        if len(alias) < 2 or alias == command.name.casefold():
+        if not alias or alias == command.name.casefold():
             return False
         existing = registry.get(alias)
         if existing is not None and existing is not command:
@@ -80,39 +80,51 @@ def register_short_aliases(container) -> None:
             command.aliases.append(alias)
         return True
 
+    # Honour the explicit requested shorthand for hunt before generating other aliases.
     for command in children:
+        if command.name.casefold() == "hunt":
+            add_alias(command, "h")
+
+    for index, command in enumerate(children, start=1):
         name = command.name.casefold()
+        if any(registry.get(alias) is command and alias != name for alias in command.aliases):
+            continue
+
         added = False
-
-        # Callback names preserve useful word boundaries: adventure_status -> as.
-        callback = getattr(command, "callback", None)
-        callback_name = getattr(callback, "__name__", "")
+        callback_name = getattr(getattr(command, "callback", None), "__name__", "")
         words = [part for part in callback_name.casefold().split("_") if part]
+        candidates = []
         if len(words) > 1:
-            acronym = "".join(word[0] for word in words)
-            if sum(other.startswith(acronym) for other in names) <= 1:
-                added = add_alias(command, acronym)
+            candidates.append("".join(word[0] for word in words))
 
-        # Otherwise prefer the shortest unique prefix.
-        if not added:
-            for size in range(2, len(name)):
-                short = name[:size]
-                if sum(other.startswith(short) for other in names) == 1 and add_alias(command, short):
-                    added = True
-                    break
+        # Shortest unique prefix, including a single letter where it is unambiguous.
+        for size in range(1, len(name)):
+            short = name[:size]
+            if sum(other.startswith(short) for other in names) == 1:
+                candidates.append(short)
+                break
 
-        if not added:
-            # Flat historical names have no word boundaries. Use a compact, stable
-            # abbreviation, then a consonant form as a fallback.
-            candidates = []
-            if len(name) > 3:
-                candidates.append(name[:3] + name[-1])
-                consonants = "".join(char for char in name if char not in "aeiou")
-                candidates.extend(consonants[:size] for size in range(3, len(consonants) + 1))
-                candidates.append(name[:2] + name[-2:])
-            for candidate in candidates:
-                if add_alias(command, candidate):
-                    break
+        # A pronounceable consonant abbreviation is useful when names share prefixes.
+        consonants = "".join(char for char in name if char not in "aeiou")
+        for size in range(1, len(consonants) + 1):
+            candidates.append(consonants[:size])
+        if len(name) > 2:
+            candidates.extend((name[0] + name[-1], name[:2]))
+
+        for candidate in candidates:
+            if 1 <= len(candidate) < len(name) and add_alias(command, candidate):
+                added = True
+                break
+
+        # Guarantee a short, stable alias even for unusually colliding command names.
+        if not added and len(name) > 2:
+            suffix = index
+            while not added:
+                candidate = f"x{suffix}"
+                suffix += 1
+                if len(candidate) >= len(name):
+                    candidate = f"z{suffix}"
+                added = add_alias(command, candidate)
 
     for command in children:
         if hasattr(command, "commands") and hasattr(command, "all_commands"):
