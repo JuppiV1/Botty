@@ -370,6 +370,7 @@ class HelpContext:
     def readable_command_name(cmd: commands.Command) -> str:
         """Human-readable names for flat commands whose words were historically concatenated."""
         names = {
+            "rpgprofile": "profile",
             "trialspawn": "trial spawn",
             "trialjoin": "trial join",
             "trialmembers": "trial members",
@@ -632,8 +633,10 @@ def build_home(h: HelpContext) -> discord.Embed:
         e.add_field(
             name="⚔️ BottyRPG – the RPG",
             value=(
-                f"New here? `{h.prefix} create` makes a character, `{h.prefix} rpgprofile` shows it, "
-                f"`{h.prefix} adventure 1` sends it questing, `{h.prefix} crates` opens loot.\n"
+                f"New here? `{h.prefix}create` / `{h.prefix} create` makes a character, "
+                f"`{h.prefix}profile` / `{h.prefix} profile` shows it, "
+                f"`{h.prefix}adventure 1` / `{h.prefix} adventure 1` sends it questing, "
+                f"`{h.prefix}crates` / `{h.prefix} crates` opens loot.\n"
                 "Pick a category below from the dropdown, or run "
                 f"`{h.prefix} {'ownerhelp' if h.owner_mode else 'help'} <command or module>`."
             ),
