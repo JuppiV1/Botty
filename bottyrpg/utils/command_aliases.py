@@ -1,20 +1,50 @@
-"""Resolve spaced prefix-command names to existing compact BottyRPG commands."""
+"""Resolve readable and short prefix-command names to registered commands."""
 from __future__ import annotations
 
 import re
 
 
+def _command_names(command_names):
+    """Build exact aliases plus collision-free short prefixes for registered commands."""
+    available = {}
+    canonical = {}
+
+    if hasattr(command_names, "items"):
+        for key, command in command_names.items():
+            name = str(getattr(command, "name", key))
+            available[str(key).casefold()] = name
+            canonical[name.casefold()] = name
+    else:
+        for item in command_names:
+            name = str(item)
+            available[name.casefold()] = name
+            canonical[name.casefold()] = name
+
+    # Every command gets its shortest unique prefix (minimum two characters).
+    # Explicit aliases always win, and ambiguous prefixes are never guessed.
+    names = tuple(canonical)
+    for name in names:
+        for size in range(2, len(name) + 1):
+            short = name[:size]
+            if short in available:
+                continue
+            if sum(other.startswith(short) for other in names) == 1:
+                available[short] = canonical[name]
+                break
+    return available
+
+
 def rewrite_spaced_command(content: str, prefix: str, command_names) -> str:
-    """Rewrite the longest registered command match and preserve its raw arguments."""
+    """Rewrite the longest registered command match and preserve raw arguments."""
     if not prefix or content[: len(prefix)].casefold() != prefix.casefold():
         return content
 
     body = content[len(prefix):]
-    words = list(re.finditer(r"\S+", body))
+    words = list(re.finditer(r"\\S+", body))
     if not words:
         return content
 
-    available = {str(name).casefold(): str(name) for name in command_names}
+    available = _command_names(command_names)
     for end in range(len(words), 0, -1):
         registered = available.get("".join(word[0] for word in words[:end]).casefold())
         if registered is not None:
