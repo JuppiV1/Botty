@@ -251,12 +251,13 @@ def resolve_prefix(bot: commands.Bot) -> str:
 class HelpContext:
     """Everything the embed builders need, resolved once per invocation."""
 
-    def __init__(self, ctx: commands.Context, status_fn: Optional[Callable[[], dict]]):
+    def __init__(self, ctx: commands.Context, status_fn: Optional[Callable[[], dict]], owner_mode: bool = False):
         self.ctx = ctx
         self.bot: commands.Bot = ctx.bot
         self.author = ctx.author
         self.status = (status_fn() if status_fn else {}) or {}
         self.prefix = resolve_prefix(self.bot)
+        self.owner_mode = owner_mode
 
     # --- permissions -------------------------------------------------------
     @property
@@ -286,10 +287,17 @@ class HelpContext:
     def can_see_cog(self, cog: commands.Cog) -> bool:
         name = cog.qualified_name
         if name == "GameMaster":
-            return self.is_game_master or self.is_owner
+            return self.is_game_master or (self.is_owner and self.owner_mode)
         if name in ("Owner", "RPGAdmin"):
-            return self.is_owner
+            return self.is_owner and self.owner_mode
         return True
+
+    @property
+    def botty_sections(self) -> dict[str, dict]:
+        sections = dict(BOTTY_SECTIONS)
+        if self.is_owner and self.owner_mode:
+            sections.update(OWNER_BOTTY_SECTIONS)
+        return sections
 
     def bottyrpg_cogs(self) -> list[commands.Cog]:
         if not self.bottyrpg_on:
@@ -302,7 +310,8 @@ class HelpContext:
                 continue
             visible = [c for c in cog.get_commands() if not c.hidden]
             if not visible and cog.qualified_name != "GameMaster":
-                continue
+                if not (self.owner_mode and self.is_owner and cog.qualified_name == "Owner"):
+                    continue
             out.append(cog)
         return sorted(out, key=lambda c: c.qualified_name.lower())
 
@@ -346,7 +355,7 @@ class HelpContext:
 
     def botty_commands(self, section: str) -> list[commands.Command]:
         out = []
-        for name in BOTTY_SECTIONS[section]["commands"]:
+        for name in self.botty_sections[section]["commands"]:
             cmd = self.bot.get_command(name)
             if cmd is not None:
                 out.append(cmd)
@@ -358,9 +367,9 @@ class HelpContext:
             return {}
         out = {}
         for k, v in RPG_SECTIONS.items():
-            if v.get("owner_only") and not self.is_owner:
+            if v.get("owner_only") and not (self.is_owner and self.owner_mode):
                 continue
-            if v.get("game_master_only") and not (self.is_game_master or self.is_owner):
+            if v.get("game_master_only") and not (self.is_game_master or (self.is_owner and self.owner_mode)):
                 continue
             if v.get("dynamic") and not self.rpg_other_commands():
                 continue
@@ -411,6 +420,20 @@ class HelpContext:
                     found[cmd.qualified_name] = cmd
         return sorted(found.values(), key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()))
 
+    def rpg_owner_commands(self) -> list[commands.Command]:
+        """All owner-cog commands, including intentionally hidden internal commands."""
+        if not (self.is_owner and self.owner_mode):
+            return []
+        found: dict[str, commands.Command] = {}
+        cog = self.bot.get_cog("Owner")
+        if cog is not None:
+            for cmd in cog.walk_commands():
+                found[cmd.qualified_name] = cmd
+        return sorted(
+            found.values(),
+            key=lambda cmd: (cmd.qualified_name.count(" "), cmd.qualified_name.lower()),
+        )
+
     def rpg_other_commands(self) -> list[commands.Command]:
         """All visible commands not claimed by a curated category, including nested commands."""
         covered: set[str] = set()
@@ -435,6 +458,8 @@ class HelpContext:
             return self.rpg_other_commands()
         if sec.get("dynamic_gm"):
             return self.rpg_gm_commands()
+        if sec.get("dynamic_owner"):
+            return self.rpg_owner_commands()
 
         out: list[commands.Command] = []
         seen: set[str] = set()
