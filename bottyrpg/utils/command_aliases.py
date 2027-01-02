@@ -135,8 +135,13 @@ def register_short_aliases(container) -> None:
                 added = True
                 break
 
-        # Guarantee a short, stable alias even for unusually colliding command names.
-        if not added and len(name) > 2:
+        # Guarantee a short alias even for unusually colliding names.
+        if not added and len(name) == 2:
+            for candidate in "0123456789abcdefghijklmnopqrstuvwxyz":
+                if add_alias(command, candidate):
+                    added = True
+                    break
+        elif not added and len(name) > 2:
             suffix = index
             while not added:
                 candidate = f"x{suffix}"
