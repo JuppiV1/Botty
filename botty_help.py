@@ -437,10 +437,10 @@ class HelpContext:
             brief = _gettext(raw_brief) if raw_brief else "No brief help available"
             brief = brief.replace("{prefix}", self.prefix)
             readable = self.readable_command_name(cmd)
-            short = f" · short: {self.prefix}{cmd.aliases[0]}" if cmd.aliases else ""
-            return _trim(f"{emoji} `{self.prefix}{readable}{sig}`{short} – {brief}")
+            short = f" · short: {self.prefix} {cmd.aliases[0]}" if cmd.aliases else ""
+            return _trim(f"{emoji} `{self.prefix} {readable}{sig}`{short} – {brief}")
         desc = getattr(cmd, "description", "") or cmd.short_doc or ""
-        return _trim(f"🔹 `{self.prefix}{cmd.qualified_name}{sig}` – {desc}")
+        return _trim(f"🔹 `{self.prefix} {cmd.qualified_name}{sig}` – {desc}")
 
 
 # ── Embed builders ────────────────────────────────────────────────────────────
@@ -586,7 +586,7 @@ def build_command_help(h: HelpContext, cmd: commands.Command) -> discord.Embed:
         body = getattr(cmd, "description", "") or cmd.help or "No help available"
         colour = COLOR.value
     readable = h.readable_command_name(cmd) if idle else cmd.qualified_name
-    e = discord.Embed(title=f"{cog_tag}{pre}{readable}{sig}", description=body[:4000], color=colour)
+    e = discord.Embed(title=f"{cog_tag}{pre} {readable}{sig}", description=body[:4000], color=colour)
     if cmd.aliases:
         e.add_field(name="Aliases", value="`" + "`, `".join(cmd.aliases) + "`", inline=False)
     if isinstance(cmd, commands.Group) and cmd.commands:
