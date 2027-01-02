@@ -40,7 +40,7 @@ BOTTY_SECTIONS: dict[str, dict] = {
     "utility": {
         "label": "Botty – Cooldowns",
         "emoji": "⏳",
-        "description": "Check your personal cooldowns. Owners can reset one player's cooldowns.",
+        "description": "Check your active personal cooldowns.",
         "commands": ["cd"],
     },
     "trials": {
