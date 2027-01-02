@@ -555,10 +555,22 @@ class CommunityRaids(commands.Cog):
                     code, ctx.guild.id if ctx.guild else 0, ctx.channel.id, ctx.author.id,
                     boss, level, hp, capacity,
                 )
+                # The Trial Lead is automatically in their own lobby when they have a character.
+                has_character = await conn.fetchval(
+                    'SELECT 1 FROM profile WHERE "user"=$1;', ctx.author.id
+                )
+                if has_character:
+                    await conn.execute(
+                        "INSERT INTO botty_trial_participants (trial_code, user_id) VALUES ($1, $2) "
+                        "ON CONFLICT (trial_code, user_id) DO NOTHING;",
+                        code, ctx.author.id,
+                    )
         trial = await self._trial(code)
+        participants = await self._participant_count(code)
+        roster = await self._participant_roster(code)
         view = TrialView(self, code, is_public=False)
         try:
-            message = await ctx.send(embed=make_trial_embed(trial, 0), view=view)
+            message = await ctx.send(embed=make_trial_embed(trial, participants, roster), view=view)
         except discord.HTTPException:
             await self.bot.pool.execute("UPDATE botty_trials SET status='interrupted', ended_at=NOW() WHERE code=$1;", code)
             raise
