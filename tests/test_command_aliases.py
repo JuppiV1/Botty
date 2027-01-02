@@ -129,7 +129,11 @@ def test_commands_without_unique_prefixes_still_get_short_aliases():
         def __init__(self, name, callback_name):
             self.name = name
             self.aliases = []
-            self.callback = type("Callback", (), {"__name__": callback_name})()
+            def callback():
+                pass
+
+            callback.__name__ = callback_name
+            self.callback = callback
 
     class FakeContainer:
         def __init__(self, commands):
