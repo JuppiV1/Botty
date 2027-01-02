@@ -241,10 +241,11 @@ _COMMAND_WORDS = tuple(sorted({
     "support", "talk", "time", "timers", "token", "tokens", "trade", "trader",
     "trading", "trades", "trial", "tournament", "type", "unfollow", "unmake",
     "unlist", "upgrade", "weapon", "wikipedia", "wiki", "web", "xp", "alliance",
-    "backgrounds", "events", "godless", "godspawn", "helpme", "history", "me",
+    "backgrounds", "events", "godless", "history",
     "monster", "remind", "reminder", "reminders", "stats", "toggle", "top",
     "adventures", "trials", "followers", "boosters", "spawns", "games", "children",
     "badges", "offers", "commands", "aliases", "database", "cooldown", "cooldowns",
+    "ai", "botty", "gm", "owner",
 }, key=lambda word: (-len(word), word)))
 
 
