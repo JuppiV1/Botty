@@ -59,38 +59,63 @@ async def is_command_message(bot, message) -> bool:
 
 
 def register_short_aliases(container) -> None:
-    """Register each command's shortest collision-free prefix at every command level."""
-    children = list(getattr(container, "commands", ()))
+    """Register a collision-free short form for every command at every command level."""
+    children = sorted(
+        getattr(container, "commands", ()),
+        key=lambda command: command.name.casefold(),
+    )
     registry = container.all_commands
     names = {command.name.casefold() for command in children}
 
+    def add_alias(command, alias):
+        alias = alias.casefold()
+        if len(alias) < 2 or alias == command.name.casefold():
+            return False
+        existing = registry.get(alias)
+        if existing is not None and existing is not command:
+            return False
+        if existing is None:
+            registry[alias] = command
+        if alias not in command.aliases:
+            command.aliases.append(alias)
+        return True
+
     for command in children:
         name = command.name.casefold()
-        for size in range(2, len(name) + 1):
+        added = False
+
+        # Prefer the shortest unique prefix when one exists.
+        for size in range(2, len(name)):
             short = name[:size]
-            if sum(other.startswith(short) for other in names) != 1:
-                continue
-            if short == name:
+            if sum(other.startswith(short) for other in names) == 1 and add_alias(command, short):
+                added = True
                 break
-            existing = registry.get(short)
-            if existing is not None and existing is not command:
-                continue
-            if existing is None:
-                registry[short] = command
-            if short not in command.aliases:
-                command.aliases.append(short)
-            break
+
+        if not added:
+            # Prefer readable initials from callback names such as trial_spawn -> ts.
+            callback = getattr(command, "callback", None)
+            callback_name = getattr(callback, "__name__", "")
+            words = [part for part in callback_name.casefold().split("_") if part]
+            candidates = []
+            if len(words) > 1:
+                acronym = "".join(word[0] for word in words)
+                # Avoid ultra-generic initials that prefix several sibling commands.
+                if sum(other.startswith(acronym) for other in names) <= 1:
+                    candidates.append(acronym)
+
+            # Flat historical names have no word boundaries. Use a compact, stable
+            # abbreviation, then a consonant form as a fallback.
+            if len(name) > 3:
+                candidates.append(name[:3] + name[-1])
+                consonants = "".join(char for char in name if char not in "aeiou")
+                candidates.extend(consonants[:size] for size in range(3, len(consonants) + 1))
+                candidates.append(name[:2] + name[-2:])
+
+            for candidate in candidates:
+                if add_alias(command, candidate):
+                    added = True
+                    break
 
     for command in children:
         if hasattr(command, "commands") and hasattr(command, "all_commands"):
             register_short_aliases(command)
-
-
-
-async def process_commands_and_check(bot, message) -> bool:
-    """Run prefix commands and report whether the message resolved to a command.
-
-    Call this before AI chat handling so valid (including spaced) commands never reach AI.
-    """
-    await bot.process_commands(message)
-    return await is_command_message(bot, message)
